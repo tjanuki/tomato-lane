@@ -183,6 +183,7 @@ export function copyTask(
     const copy: Task = {
         ...from.task,
         id: tempId,
+        secondsSpent: 0,
         subTasks: from.task.subTasks.map((subTask, index) => ({
             ...subTask,
             id: tempId - index - 1,

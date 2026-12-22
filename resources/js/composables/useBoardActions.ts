@@ -1,6 +1,3 @@
-import type { VisitOptions } from '@inertiajs/core';
-import { router } from '@inertiajs/vue3';
-import { toast } from 'vue-sonner';
 import {
     appendTask,
     copyTask,
@@ -11,48 +8,24 @@ import {
     removeTask,
     setSubTaskFinished,
 } from '@/lib/board';
+import { optimisticVisit, tempId } from '@/lib/optimisticVisit';
 import tasks from '@/routes/tasks';
 import subtasks from '@/routes/subtasks';
 import type { Column } from '@/types/board';
 
 type BoardProps = { board: Column[]; defaultColor: string; timezone: string };
 
-/** Ids for optimistic cards; negative so they never clash with real ones. */
-let nextTempId = -1;
-const tempId = () => (nextTempId -= 1000);
-
-/**
- * Every board action updates the page props immediately (Inertia's
- * optimistic option) and saves in the background. When the request fails,
- * Inertia restores the props and replays any other pending updates.
- */
+/** Every board action shows at once and saves in the background. */
 export function useBoardActions() {
     const visit = (
-        route: Parameters<typeof router.visit>[0],
+        route: Parameters<typeof optimisticVisit>[0],
         data: Record<string, unknown>,
         update: (props: BoardProps) => Column[],
-    ) => {
-        const options: VisitOptions = {
-            data: data as VisitOptions['data'],
-            preserveScroll: true,
-            preserveState: true,
-            only: ['board'],
-            showProgress: false,
-            optimistic: (props) => ({
-                board: update(props as unknown as BoardProps),
-            }),
-            onError: () => {
-                toast.error('That change was not saved.');
-            },
-            onNetworkError: () => {
-                toast.error(
-                    'Could not reach the server. The change was undone.',
-                );
-            },
-        };
-
-        router.visit(route, options);
-    };
+        only = ['board'],
+    ) =>
+        optimisticVisit<BoardProps>(route, data, only, (props) => ({
+            board: update(props),
+        }));
 
     const moveTask = (taskId: number, columnId: number, orderedIds: number[]) =>
         visit(
@@ -80,6 +53,7 @@ export function useBoardActions() {
                         id: tempId(),
                         name,
                         color,
+                        secondsSpent: 0,
                         completedAt:
                             props.board.find((c) => c.id === columnId)?.kind ===
                             'done'
@@ -115,8 +89,12 @@ export function useBoardActions() {
         },
 
         deleteTask(taskId: number) {
-            visit(tasks.destroy(taskId), {}, (props) =>
-                removeTask(props.board, taskId),
+            // Deleting the card being timed also stops the timer.
+            visit(
+                tasks.destroy(taskId),
+                {},
+                (props) => removeTask(props.board, taskId),
+                ['board', 'timer'],
             );
         },
 

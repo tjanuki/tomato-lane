@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onBeforeUpdate, onMounted, ref } from 'vue';
 import BoardColumn from '@/components/board/BoardColumn.vue';
 import type { TaskCommand } from '@/components/board/TaskCard.vue';
-import TaskDetailSheet from '@/components/board/TaskDetailSheet.vue';
+import TaskDialog from '@/components/board/TaskDialog.vue';
+import TimerPill from '@/components/timer/TimerPill.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { useBoardActions } from '@/composables/useBoardActions';
 import { settleDrop } from '@/composables/useTaskSortable';
+import { useTimer } from '@/composables/useTimer';
 import { findTask } from '@/lib/board';
 import { board as boardRoute } from '@/routes';
 import type { BoardPageProps, Task } from '@/types/board';
@@ -27,6 +28,7 @@ defineOptions({
 
 const props = defineProps<BoardPageProps>();
 const actions = useBoardActions();
+const timer = useTimer(props);
 
 onBeforeUpdate(settleDrop);
 
@@ -38,7 +40,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => clearInterval(clock));
 
-// The detail panel reads straight from the props, so it opens instantly and
+// The open card reads straight from the props, so it opens instantly and
 // follows the card through moves; it closes by itself if the card is deleted.
 const selectedTaskId = ref<number | null>(null);
 const selected = computed(() =>
@@ -77,7 +79,13 @@ function confirmDelete() {
 </script>
 
 <template>
-    <Head title="Board" />
+    <TimerPill
+        :timer="timer"
+        :board="board"
+        :palette="palette"
+        :timezone="timezone"
+        :card-open="selected !== null"
+    />
 
     <div class="flex flex-1 items-start gap-3 overflow-x-auto p-4">
         <BoardColumn
@@ -88,6 +96,7 @@ function confirmDelete() {
             :timezone="timezone"
             :now="now"
             :selected-task-id="selectedTaskId"
+            :timer="timer"
             :is-last="index === board.length - 1"
             @drop="actions.moveTask"
             @create="
@@ -100,11 +109,13 @@ function confirmDelete() {
         />
     </div>
 
-    <TaskDetailSheet
+    <TaskDialog
         :task="selected?.task ?? null"
         :column="selected?.column ?? null"
-        :tint="selected ? (palette[selected.task.color] ?? null) : null"
+        :board="board"
+        :palette="palette"
         :timezone="timezone"
+        :timer="timer"
         @close="selectedTaskId = null"
         @toggle-sub-task="actions.setSubTaskFinished"
         @delete="(task) => (pendingDelete = task)"

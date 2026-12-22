@@ -3,6 +3,7 @@ import {
     ArrowDownToLine,
     ArrowRight,
     ArrowUpToLine,
+    Clock,
     Copy,
     ListChecks,
     Trash2,
@@ -16,6 +17,7 @@ import {
     ContextMenuTrigger,
 } from 'reka-ui';
 import { computed } from 'vue';
+import { formatDuration } from '@/lib/timer';
 import type { Task, Tint } from '@/types/board';
 
 export type TaskCommand = 'move-right' | 'top' | 'bottom' | 'copy' | 'delete';
@@ -25,6 +27,8 @@ const props = defineProps<{
     tint: Tint;
     selected: boolean;
     canMoveRight: boolean;
+    /** Minutes on the running timer, or null when it is not on this card. */
+    runningMinutes: number | null;
 }>();
 
 const emit = defineEmits<{
@@ -66,13 +70,22 @@ const itemClass =
                     boxShadow: selected
                         ? `0 0 0 2px var(--background), 0 0 0 4px ${tint.dot}`
                         : undefined,
+                    outline:
+                        runningMinutes === null
+                            ? undefined
+                            : `2px dashed ${tint.dot}`,
                 }"
                 @click="!pending && emit('open')"
             >
                 <p class="leading-snug font-semibold">{{ task.name }}</p>
 
                 <div
-                    v-if="task.subTasks.length > 0 || projectLabel"
+                    v-if="
+                        task.subTasks.length > 0 ||
+                        projectLabel ||
+                        task.secondsSpent >= 60 ||
+                        runningMinutes !== null
+                    "
                     class="mt-1.5 flex items-center gap-3 text-[11px] opacity-70"
                 >
                     <span
@@ -82,6 +95,21 @@ const itemClass =
                     >
                         <ListChecks class="size-3.5" />
                         {{ doneCount }}/{{ task.subTasks.length }}
+                    </span>
+                    <span
+                        v-if="
+                            task.secondsSpent >= 60 || runningMinutes !== null
+                        "
+                        class="flex items-center gap-1"
+                        title="Time spent"
+                    >
+                        <Clock class="size-3.5" />
+                        <template v-if="task.secondsSpent >= 60">
+                            {{ formatDuration(task.secondsSpent) }}
+                        </template>
+                        <b v-if="runningMinutes !== null" class="text-red-700">
+                            + {{ runningMinutes }}m
+                        </b>
                     </span>
                     <span
                         v-if="projectLabel"

@@ -9,18 +9,23 @@ use App\Models\Project;
 use App\Models\SubTask;
 use App\Models\Task;
 use App\Models\User;
+use App\Timer\Timer;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class BoardController extends Controller
 {
-    public function show(Request $request): Response
+    public function show(Request $request, Timer $timer): Response
     {
         /** @var User $user */
         $user = $request->user();
 
-        $columns = $user->columns()->with('tasks.subTasks')->get();
+        $columns = $user->columns()->with([
+            'tasks' => fn (Relation $tasks) => $tasks->withSum('timeEntries as seconds_spent', 'seconds'),
+            'tasks.subTasks',
+        ])->get();
         $projects = $user->projects()->get()->keyBy(fn (Project $project) => $project->color->value);
 
         return Inertia::render('Board', [
@@ -33,11 +38,12 @@ class BoardController extends Controller
             ]),
             'defaultColor' => self::defaultColor($user)->value,
             'timezone' => config('app.user_timezone'),
+            'timer' => fn () => $timer->snapshot($user),
         ]);
     }
 
     /**
-     * @return array{id: int, name: string, kind: string, wipLimit: int|null, tasks: list<array{id: int, name: string, color: string, completedAt: string|null, subTasks: list<array{id: int, name: string, finished: bool}>}>}
+     * @return array{id: int, name: string, kind: string, wipLimit: int|null, tasks: list<array{id: int, name: string, color: string, completedAt: string|null, secondsSpent: int, subTasks: list<array{id: int, name: string, finished: bool}>}>}
      */
     private function column(Column $column): array
     {
@@ -51,7 +57,7 @@ class BoardController extends Controller
     }
 
     /**
-     * @return array{id: int, name: string, color: string, completedAt: string|null, subTasks: list<array{id: int, name: string, finished: bool}>}
+     * @return array{id: int, name: string, color: string, completedAt: string|null, secondsSpent: int, subTasks: list<array{id: int, name: string, finished: bool}>}
      */
     private function task(Task $task): array
     {
@@ -60,6 +66,7 @@ class BoardController extends Controller
             'name' => $task->name,
             'color' => $task->color->value,
             'completedAt' => $task->completed_at?->toIso8601ZuluString(),
+            'secondsSpent' => (int) $task->seconds_spent,
             'subTasks' => array_values($task->subTasks->map(fn (SubTask $subTask) => [
                 'id' => $subTask->id,
                 'name' => $subTask->name,

@@ -8,6 +8,7 @@ use App\Http\Requests\Board\StoreTaskRequest;
 use App\Models\Column;
 use App\Models\Task;
 use App\Models\User;
+use App\Timer\Timer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 
@@ -28,10 +29,11 @@ class TaskController extends Controller
         return back();
     }
 
-    public function destroy(Task $task): RedirectResponse
+    public function destroy(Task $task, Timer $timer): RedirectResponse
     {
         Gate::authorize('delete', $task);
 
+        $timer->release($task);
         $task->delete();
 
         return back();

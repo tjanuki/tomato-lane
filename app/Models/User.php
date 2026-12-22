@@ -66,4 +66,16 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     {
         return $this->hasMany(Project::class);
     }
+
+    /** @return HasMany<TimerSession, $this> */
+    public function timerSessions(): HasMany
+    {
+        return $this->hasMany(TimerSession::class);
+    }
+
+    /** @return HasMany<TimeEntry, $this> */
+    public function timeEntries(): HasMany
+    {
+        return $this->hasMany(TimeEntry::class);
+    }
 }

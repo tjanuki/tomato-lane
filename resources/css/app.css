@@ -188,6 +188,7 @@
     ) !important;
     /* Kept but invisible, so the slot stays exactly as tall as the card. */
     border-color: transparent !important;
+    outline-color: transparent !important;
     box-shadow: none !important;
     transition: none;
 }
@@ -199,4 +200,22 @@
 body.is-dragging-task,
 body.is-dragging-task * {
     cursor: move !important;
+}
+
+/*
+  The timer uses the system font: on a Mac that is the closest match to
+  KanbanFlow's digits, and unlike Instrument Sans it has figures of equal
+  width, so the countdown does not wobble.
+*/
+.timer-font {
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+.timer-digits {
+    font-size: 43px;
+    line-height: 45px;
+    font-weight: 700;
+    letter-spacing: -1px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }

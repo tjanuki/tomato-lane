@@ -14,7 +14,14 @@ import type { Column, ColumnKind, Task } from '@/types/board';
 const VANCOUVER = 'America/Vancouver';
 
 function task(id: number, completedAt: string | null = null): Task {
-    return { id, name: `Task ${id}`, color: 'blue', completedAt, subTasks: [] };
+    return {
+        id,
+        name: `Task ${id}`,
+        color: 'blue',
+        completedAt,
+        secondsSpent: 0,
+        subTasks: [],
+    };
 }
 
 function column(id: number, kind: ColumnKind, tasks: Task[]): Column {

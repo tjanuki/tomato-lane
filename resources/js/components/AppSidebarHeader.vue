@@ -23,5 +23,7 @@ withDefaults(
                 <Breadcrumbs :breadcrumbs="breadcrumbs" />
             </template>
         </div>
+        <!-- Pages teleport their toolbar buttons here. -->
+        <div id="page-actions" class="ml-auto" />
     </header>
 </template>

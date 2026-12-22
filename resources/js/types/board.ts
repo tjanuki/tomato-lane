@@ -1,3 +1,5 @@
+import type { TimerSnapshot } from '@/types/timer';
+
 export type ColumnKind = 'list' | 'day' | 'done';
 
 export type SubTask = {
@@ -13,6 +15,8 @@ export type Task = {
     color: string;
     /** ISO 8601 in UTC, or null when the card is not done. */
     completedAt: string | null;
+    /** Finished time entries only, not the running one. */
+    secondsSpent: number;
     subTasks: SubTask[];
 };
 
@@ -39,6 +43,7 @@ export type BoardPageProps = {
     palette: Palette;
     defaultColor: string;
     timezone: string;
+    timer: TimerSnapshot;
 };
 
 export type DoneGroup = {

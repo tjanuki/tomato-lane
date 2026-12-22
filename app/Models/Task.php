@@ -23,6 +23,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Column $column
+ * @property-read User $user
+ * @property-read int|string|null $seconds_spent Loaded by the board query.
  */
 #[Fillable(['column_id', 'name', 'description', 'color', 'position', 'completed_at'])]
 class Task extends Model
@@ -54,5 +56,11 @@ class Task extends Model
     public function subTasks(): HasMany
     {
         return $this->hasMany(SubTask::class)->orderBy('id');
+    }
+
+    /** @return HasMany<TimeEntry, $this> */
+    public function timeEntries(): HasMany
+    {
+        return $this->hasMany(TimeEntry::class);
     }
 }

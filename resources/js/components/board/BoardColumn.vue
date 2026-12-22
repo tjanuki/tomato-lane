@@ -4,6 +4,7 @@ import { computed, nextTick, ref } from 'vue';
 import type { TaskCommand } from '@/components/board/TaskCard.vue';
 import TaskCard from '@/components/board/TaskCard.vue';
 import { useTaskSortable } from '@/composables/useTaskSortable';
+import type { TimerState } from '@/composables/useTimer';
 import { dayKey, doneGroups } from '@/lib/board';
 import type { Column, DoneGroup, Palette } from '@/types/board';
 
@@ -13,6 +14,7 @@ const props = defineProps<{
     timezone: string;
     now: Date;
     selectedTaskId: number | null;
+    timer: TimerState;
     isLast: boolean;
 }>();
 
@@ -135,6 +137,11 @@ function stopAdding() {
                     :task="task"
                     :tint="tint(task.color)"
                     :selected="task.id === selectedTaskId"
+                    :running-minutes="
+                        timer.working && timer.task?.id === task.id
+                            ? timer.runningMinutes
+                            : null
+                    "
                     :can-move-right="!isLast"
                     @open="emit('open', task.id)"
                     @toggle-sub-task="
