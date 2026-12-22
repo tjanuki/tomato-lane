@@ -9,7 +9,7 @@ use Illuminate\Database\QueryException;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
-    // 10:00 in Vancouver.
+    // Late morning in Vancouver.
     $this->travelTo('2026-12-22 18:00:00');
     $this->user = userWithBoard();
     $this->task = Task::factory()->in(boardColumn($this->user, 'Today'))->create();
@@ -35,7 +35,7 @@ it('starts a pomodoro and shows it on the board', function () {
         ->where('timer.session.plannedSeconds', 1500)
         ->where('timer.session.taskId', $this->task->id)
         ->where('timer.today.seconds', 0)
-        ->where('timer.today.entries.0.endedAt', null)
+        ->where('timer.today.entries.0.to', null)
         ->where('board.1.tasks.0.secondsSpent', 0));
 });
 
@@ -52,9 +52,9 @@ it('logs the time when stopped, without counting a pomodoro', function () {
         ->where('board.1.tasks.0.secondsSpent', 600));
 });
 
-it('forgets a session stopped within fifteen seconds', function () {
+it('forgets a session stopped within twenty seconds', function () {
     $this->post(route('timer.start'), ['task_id' => $this->task->id]);
-    $this->travel(14)->seconds();
+    $this->travel(19)->seconds();
     $this->delete(route('timer.stop'));
 
     expect(TimerSession::query()->count())->toBe(0)
@@ -124,7 +124,7 @@ it('starts the day\'s count and break cycle again after midnight in Vancouver', 
     finishPomodoro($this->task);
     finishPomodoro($this->task);
 
-    // 00:30 on 23 December in Vancouver.
+    // After midnight on 23 December in Vancouver.
     $this->travelTo('2026-12-23 08:30:00');
 
     $snapshot = app(Timer::class)->snapshot($this->user);

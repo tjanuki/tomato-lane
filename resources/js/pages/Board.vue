@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onBeforeUpdate, onMounted, ref } from 'vue';
 import BoardColumn from '@/components/board/BoardColumn.vue';
 import type { TaskCommand } from '@/components/board/TaskCard.vue';
 import TaskDialog from '@/components/board/TaskDialog.vue';
+import TimeLogDialogs from '@/components/timer/TimeLogDialogs.vue';
 import TimerPill from '@/components/timer/TimerPill.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,7 +15,9 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { useBoardActions } from '@/composables/useBoardActions';
+import { useOpenCard } from '@/composables/useOpenCard';
 import { settleDrop } from '@/composables/useTaskSortable';
+import { provideTimeLog } from '@/composables/useTimeLog';
 import { useTimer } from '@/composables/useTimer';
 import { findTask } from '@/lib/board';
 import { board as boardRoute } from '@/routes';
@@ -29,6 +32,7 @@ defineOptions({
 const props = defineProps<BoardPageProps>();
 const actions = useBoardActions();
 const timer = useTimer(props);
+provideTimeLog();
 
 onBeforeUpdate(settleDrop);
 
@@ -42,7 +46,7 @@ onBeforeUnmount(() => clearInterval(clock));
 
 // The open card reads straight from the props, so it opens instantly and
 // follows the card through moves; it closes by itself if the card is deleted.
-const selectedTaskId = ref<number | null>(null);
+const selectedTaskId = useOpenCard();
 const selected = computed(() =>
     selectedTaskId.value === null
         ? null
@@ -83,7 +87,6 @@ function confirmDelete() {
         :timer="timer"
         :board="board"
         :palette="palette"
-        :timezone="timezone"
         :card-open="selected !== null"
     />
 
@@ -119,6 +122,13 @@ function confirmDelete() {
         @close="selectedTaskId = null"
         @toggle-sub-task="actions.setSubTaskFinished"
         @delete="(task) => (pendingDelete = task)"
+    />
+
+    <TimeLogDialogs
+        :timer="timer"
+        :board="board"
+        :palette="palette"
+        :utc-offset="props.timer.utcOffset"
     />
 
     <Dialog

@@ -7,19 +7,25 @@ import {
     ref,
     watch,
 } from 'vue';
+import { toast } from 'vue-sonner';
 import { findTask } from '@/lib/board';
 import { chime, unlockChime } from '@/lib/chime';
 import { optimisticVisit, tempId } from '@/lib/optimisticVisit';
 import {
     countdown,
+    MINIMUM_SECONDS,
     secondsSince,
     startTimer,
     stopTimer,
+    switchMode,
     switchTask,
     takeBreak,
 } from '@/lib/timer';
 import type { TimerProps } from '@/lib/timer';
 import timerRoutes from '@/routes/timer';
+import type { TimerMode } from '@/types/timer';
+
+const MODE_KEY = 'timer-mode';
 
 export type TimerState = ReturnType<typeof useTimer>;
 
@@ -47,6 +53,10 @@ export function useTimer(props: Readonly<TimerProps>) {
     };
 
     onMounted(() => {
+        if (localStorage.getItem(MODE_KEY) === 'stopwatch') {
+            chosenMode.value = 'stopwatch';
+        }
+
         ticker = setInterval(tick, 200);
         window.addEventListener('focus', refresh);
         document.addEventListener('pointerdown', unlockChime, { once: true });
@@ -58,8 +68,34 @@ export function useTimer(props: Readonly<TimerProps>) {
     });
 
     const session = computed(() => props.timer.session);
-    const clock = computed(() => countdown(session.value, now.value));
-    const working = computed(() => session.value?.kind === 'pomodoro');
+    const working = computed(
+        () => session.value !== null && session.value.kind !== 'break',
+    );
+
+    // What Start will start; while working, what is running.
+    const chosenMode = ref<TimerMode>('pomodoro');
+    const mode = computed<TimerMode>(() => {
+        if (!session.value) {
+            return chosenMode.value;
+        }
+
+        return session.value.kind === 'stopwatch' ? 'stopwatch' : 'pomodoro';
+    });
+    const setMode = (next: TimerMode) => {
+        chosenMode.value = next;
+        localStorage.setItem(MODE_KEY, next);
+    };
+
+    const clock = computed(() =>
+        countdown(session.value, now.value, mode.value),
+    );
+
+    // After Stop, or a change of mode, the panel stays until it is dismissed.
+    // The tab title drops the time after Stop, but not after a change of mode.
+    const kept = ref<false | 'stopped' | 'switched'>(false);
+    const active = computed(
+        () => session.value !== null || kept.value !== false,
+    );
 
     // Between pomodoros the panel offers the last task again, until another
     // one is picked or it is cleared.
@@ -91,8 +127,19 @@ export function useTimer(props: Readonly<TimerProps>) {
         optimisticVisit<TimerProps>(route, data, ['board', 'timer'], update);
     };
 
+    const endBreak = () => {
+        if (session.value?.kind === 'break') {
+            const time = Date.now();
+            visit(timerRoutes.endBreak(), {}, (current) =>
+                stopTimer(current, time),
+            );
+        }
+    };
+
     return reactive({
-        active: computed(() => session.value !== null),
+        /** Whether the timer shows: running, or kept open after it ran. */
+        active,
+        mode,
         working,
         resting: computed(() => session.value?.kind === 'break'),
         finished,
@@ -102,7 +149,9 @@ export function useTimer(props: Readonly<TimerProps>) {
         title: computed(() => {
             const time = clock.value.hidden ? '--------' : clock.value.text;
 
-            return session.value ? `${time} Board` : 'Board';
+            return session.value || kept.value === 'switched'
+                ? `${time} Board`
+                : 'Board';
         }),
         task,
         /** Whole minutes of the running segment, not yet part of the total. */
@@ -115,16 +164,29 @@ export function useTimer(props: Readonly<TimerProps>) {
         ),
         today: computed(() => props.timer.today),
 
-        start(id: number) {
+        start(id: number, kind: TimerMode = mode.value) {
+            setMode(kind);
             // Read once: replaying the update later must not restart the clock.
             const time = Date.now();
             const temp = tempId();
-            visit(timerRoutes.start(), { task_id: id }, (current) =>
-                startTimer(current, id, time, temp),
+            visit(timerRoutes.start(), { task_id: id, kind }, (current) =>
+                startTimer(current, id, kind, time, temp),
             );
         },
         stop() {
+            kept.value = 'stopped';
             const time = Date.now();
+
+            if (
+                session.value &&
+                secondsSince(session.value.startedAt, time) < MINIMUM_SECONDS
+            ) {
+                toast('Session discarded', {
+                    id: 'session-discarded',
+                    description: `Session lasted less than ${MINIMUM_SECONDS} seconds`,
+                });
+            }
+
             visit(timerRoutes.stop(), {}, (current) =>
                 stopTimer(current, time),
             );
@@ -136,13 +198,29 @@ export function useTimer(props: Readonly<TimerProps>) {
                 takeBreak(current, time, temp),
             );
         },
-        endBreak() {
-            const time = Date.now();
-            visit(timerRoutes.endBreak(), {}, (current) =>
-                stopTimer(current, time),
-            );
+        /** Put the timer away, ending the break if there is one. */
+        dismiss() {
+            kept.value = false;
+            endBreak();
         },
-        /** Work on another task: now if a pomodoro is running, else next. */
+        /**
+         * Swap pomodoro and stopwatch. Like KanbanFlow, a running clock carries
+         * on in the other mode, and a break ends.
+         */
+        toggleMode() {
+            const next = mode.value === 'stopwatch' ? 'pomodoro' : 'stopwatch';
+            setMode(next);
+
+            if (working.value) {
+                visit(timerRoutes.switchMode(), { kind: next }, (current) =>
+                    switchMode(current, next),
+                );
+            } else {
+                endBreak();
+                kept.value = 'switched';
+            }
+        },
+        /** Work on another task: now if the timer is running, else next. */
         select(id: number | null) {
             if (!working.value) {
                 picked.value = { taskId: id };

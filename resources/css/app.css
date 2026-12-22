@@ -219,3 +219,8 @@ body.is-dragging-task * {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
+
+/* A stopwatch past 99:59 has a sixth character and still has to clear Stop. */
+.timer-digits-long {
+    font-size: 36px;
+}

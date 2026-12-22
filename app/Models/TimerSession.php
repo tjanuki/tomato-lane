@@ -10,12 +10,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * One countdown: a pomodoro or a break. Running while ended_at is null.
+ * One run of the timer: a pomodoro, a stopwatch or a break. Running while ended_at is null.
  *
  * @property int $id
  * @property int $user_id
  * @property TimerKind $kind
- * @property int $planned_seconds
+ * @property int|null $planned_seconds Null for a stopwatch.
  * @property CarbonImmutable $started_at
  * @property CarbonImmutable|null $ended_at
  */
@@ -41,5 +41,13 @@ class TimerSession extends Model
     public function entries(): HasMany
     {
         return $this->hasMany(TimeEntry::class);
+    }
+
+    /** Whether this is a pomodoro that reached 00:00. */
+    public function isCompletedPomodoro(): bool
+    {
+        return $this->kind === TimerKind::Pomodoro
+            && $this->ended_at !== null
+            && $this->started_at->diffInSeconds($this->ended_at) >= $this->planned_seconds;
     }
 }

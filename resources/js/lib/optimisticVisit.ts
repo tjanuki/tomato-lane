@@ -1,6 +1,7 @@
 import type { VisitOptions } from '@inertiajs/core';
 import { router } from '@inertiajs/vue3';
 import { toast } from 'vue-sonner';
+import { saveFinished, saveStarted } from '@/lib/staleVersion';
 
 /** Ids for optimistic records; negative so they never clash with real ones. */
 let nextTempId = -1;
@@ -30,7 +31,9 @@ export function optimisticVisit<Props>(
         onNetworkError: () => {
             toast.error('Could not reach the server. The change was undone.');
         },
+        onFinish: saveFinished,
     };
 
+    saveStarted();
     router.visit(route, options);
 }

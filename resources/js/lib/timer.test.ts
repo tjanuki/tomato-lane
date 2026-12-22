@@ -5,6 +5,7 @@ import {
     formatDuration,
     startTimer,
     stopTimer,
+    switchMode,
     switchTask,
     takeBreak,
 } from '@/lib/timer';
@@ -40,6 +41,7 @@ function idle(): TimerProps {
             session: null,
             nextBreakSeconds: 300,
             lastTaskId: null,
+            utcOffset: -420,
             today: { seconds: 0, pomodoros: 3, entries: [] },
         },
     };
@@ -58,7 +60,7 @@ describe('formatting', () => {
 });
 
 describe('countdown', () => {
-    const { session } = startTimer(idle(), 10, START, -1).timer;
+    const { session } = startTimer(idle(), 10, 'pomodoro', START, -1).timer;
 
     it('counts down from the start time', () => {
         expect(countdown(null, START).text).toBe('25:00');
@@ -80,21 +82,29 @@ describe('countdown', () => {
 
 describe('timer updates', () => {
     it('books the time on the task when stopped early', () => {
-        const stopped = stopTimer(startTimer(idle(), 10, START, -1), at(600));
+        const stopped = stopTimer(
+            startTimer(idle(), 10, 'pomodoro', START, -1),
+            at(600),
+        );
 
         expect(stopped.timer.session).toBeNull();
         expect(stopped.timer.today).toMatchObject({
             seconds: 600,
             pomodoros: 3,
         });
-        expect(stopped.timer.today.entries[0].endedAt).toBe(
-            '2026-12-22T18:10:00.000Z',
-        );
+        expect(stopped.timer.today.entries[0]).toMatchObject({
+            date: '2026-12-22',
+            from: '11:00',
+            to: '11:10',
+        });
         expect(spent(stopped)).toEqual([660, 60]);
     });
 
     it('forgets a mis-click', () => {
-        const stopped = stopTimer(startTimer(idle(), 10, START, -1), at(14));
+        const stopped = stopTimer(
+            startTimer(idle(), 10, 'pomodoro', START, -1),
+            at(19),
+        );
 
         expect(stopped.timer.today.entries).toEqual([]);
         expect(spent(stopped)).toEqual([60, 60]);
@@ -102,7 +112,7 @@ describe('timer updates', () => {
 
     it('keeps the countdown and splits the time when switching task', () => {
         const switched = switchTask(
-            startTimer(idle(), 10, START, -1),
+            startTimer(idle(), 10, 'pomodoro', START, -1),
             11,
             at(300),
             -2,
@@ -118,7 +128,7 @@ describe('timer updates', () => {
 
     it('starts the break at once and remembers the task', () => {
         const rested = takeBreak(
-            startTimer(idle(), 10, START, -1),
+            startTimer(idle(), 10, 'pomodoro', START, -1),
             at(1506),
             -2,
         );
@@ -126,5 +136,36 @@ describe('timer updates', () => {
         expect(rested.timer.session?.kind).toBe('break');
         expect(rested.timer.lastTaskId).toBe(10);
         expect(countdown(rested.timer.session, at(1507)).text).toBe('04:59');
+    });
+
+    it('runs a stopwatch up, and never counts it as a pomodoro', () => {
+        const running = startTimer(idle(), 10, 'stopwatch', START, -1);
+
+        expect(countdown(null, START, 'stopwatch').text).toBe('00:00');
+        expect(countdown(running.timer.session, at(65)).text).toBe('01:05');
+        expect(countdown(running.timer.session, at(6000))).toEqual({
+            text: '100:00',
+            finished: false,
+            hidden: false,
+        });
+
+        const { today } = stopTimer(running, at(6000)).timer;
+        expect(today).toMatchObject({ seconds: 6000, pomodoros: 3 });
+    });
+
+    it('keeps the time when the mode changes while running', () => {
+        const running = startTimer(idle(), 10, 'pomodoro', START, -1);
+        const stopwatch = switchMode(running, 'stopwatch');
+        const text = (props: TimerProps, second: number) =>
+            countdown(props.timer.session, at(second)).text;
+
+        expect(text(running, 4)).toBe('24:56');
+        expect(text(stopwatch, 4)).toBe('00:04');
+        expect(text(switchMode(stopwatch, 'pomodoro'), 4)).toBe('24:56');
+        expect(stopwatch.timer.today).toEqual(running.timer.today);
+
+        // Past 25 minutes: due for a break one way, still counting the other.
+        expect(countdown(running.timer.session, at(1600)).finished).toBe(true);
+        expect(text(stopwatch, 1600)).toBe('26:40');
     });
 });

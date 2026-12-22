@@ -14,7 +14,6 @@ const props = defineProps<{
     timer: TimerState;
     board: Column[];
     palette: Palette;
-    timezone: string;
     /** While a card is open the panel is docked beside it instead. */
     cardOpen: boolean;
 }>();
@@ -37,7 +36,6 @@ watch(
                 :timer="timer"
                 :board="board"
                 :palette="palette"
-                :timezone="timezone"
                 :open-task-id="null"
                 collapsible
                 @collapse="expanded = false"
@@ -46,14 +44,14 @@ watch(
                 v-else
                 type="button"
                 class="timer-font flex h-[34px] items-center gap-2 rounded bg-[#464646] pr-2 pl-[7px] text-xl font-bold text-white tabular-nums shadow hover:bg-[#505050]"
-                title="Pomodoro timer"
-                aria-label="Open the pomodoro timer"
+                title="Timer"
+                aria-label="Open the timer"
                 @click="expanded = true"
             >
                 <TimerIcon v-if="!timer.active" class="size-5" />
                 <template v-else>
                     <Play
-                        v-if="timer.resting"
+                        v-if="!timer.working"
                         class="size-5 fill-[#7fdc8b] text-[#7fdc8b]"
                     />
                     <span

@@ -3,10 +3,14 @@
  * mutate their input, so they can run inside Inertia's optimistic callbacks.
  */
 import type { Column } from '@/types/board';
-import type { TimerSession, TimerSnapshot } from '@/types/timer';
+import type { TimerMode, TimerSession, TimerSnapshot } from '@/types/timer';
 
 export const WORK_SECONDS = 25 * 60;
-const MINIMUM_SECONDS = 15;
+/** A session stopped sooner than this is not kept. */
+export const MINIMUM_SECONDS = 20;
+
+const plannedSeconds = (kind: TimerMode) =>
+    kind === 'stopwatch' ? null : WORK_SECONDS;
 
 export type TimerProps = { board: Column[]; timer: TimerSnapshot };
 
@@ -17,6 +21,16 @@ export function secondsSince(iso: string, now: number): number {
 /** Whole seconds, like the server's timestamps. */
 function stamp(now: number): string {
     return new Date(Math.floor(now / 1000) * 1000).toISOString();
+}
+
+/** The user's date and time right now, whatever the browser's own clock zone. */
+export function wallClock(
+    now: number,
+    utcOffset: number,
+): { date: string; time: string } {
+    const iso = new Date(now + utcOffset * 60_000).toISOString();
+
+    return { date: iso.slice(0, 10), time: iso.slice(11, 16) };
 }
 
 /** 1457 -> "24:17" */
@@ -46,16 +60,23 @@ export type Countdown = {
 export function countdown(
     session: TimerSession | null,
     now: number,
+    mode: TimerMode = 'pomodoro',
 ): Countdown {
     if (!session) {
         return {
-            text: formatClock(WORK_SECONDS),
+            text: formatClock(mode === 'stopwatch' ? 0 : WORK_SECONDS),
             finished: false,
             hidden: false,
         };
     }
 
-    const left = session.plannedSeconds - secondsSince(session.startedAt, now);
+    const elapsed = secondsSince(session.startedAt, now);
+
+    if (session.plannedSeconds === null) {
+        return { text: formatClock(elapsed), finished: false, hidden: false };
+    }
+
+    const left = session.plannedSeconds - elapsed;
 
     return {
         text: formatClock(Math.max(0, left)),
@@ -87,7 +108,7 @@ function close({ board, timer }: TimerProps, now: number): TimerProps {
                 ...idle,
                 today: {
                     ...today,
-                    entries: today.entries.filter((entry) => entry.endedAt),
+                    entries: today.entries.filter((entry) => entry.to),
                 },
             },
         };
@@ -113,9 +134,17 @@ function close({ board, timer }: TimerProps, now: number): TimerProps {
                 seconds: today.seconds + spent,
                 pomodoros:
                     today.pomodoros +
-                    (elapsed >= session.plannedSeconds ? 1 : 0),
+                    (session.plannedSeconds !== null &&
+                    elapsed >= session.plannedSeconds
+                        ? 1
+                        : 0),
                 entries: today.entries.map((entry) =>
-                    entry.endedAt ? entry : { ...entry, endedAt: stamp(now) },
+                    entry.to
+                        ? entry
+                        : {
+                              ...entry,
+                              to: wallClock(now, timer.utcOffset).time,
+                          },
                 ),
             },
         },
@@ -133,6 +162,8 @@ function open(
         return { ...timer, session };
     }
 
+    const clock = wallClock(now, timer.utcOffset);
+
     return {
         ...timer,
         session: { ...session, taskStartedAt: stamp(now) },
@@ -143,8 +174,9 @@ function open(
                 {
                     id: session.id,
                     taskId,
-                    startedAt: stamp(now),
-                    endedAt: null,
+                    date: clock.date,
+                    from: clock.time,
+                    to: null,
                 },
                 ...timer.today.entries,
             ].slice(0, 2),
@@ -155,6 +187,7 @@ function open(
 export function startTimer(
     props: TimerProps,
     taskId: number,
+    kind: TimerMode,
     now: number,
     tempId: number,
 ): TimerProps {
@@ -166,9 +199,9 @@ export function startTimer(
             timer,
             {
                 id: tempId,
-                kind: 'pomodoro',
+                kind,
                 startedAt: stamp(now),
-                plannedSeconds: WORK_SECONDS,
+                plannedSeconds: plannedSeconds(kind),
                 taskId,
                 taskStartedAt: null,
             },
@@ -185,18 +218,18 @@ export function switchTask(
 ): TimerProps {
     const { session } = props.timer;
 
-    if (session?.kind !== 'pomodoro' || session.taskId === taskId) {
+    if (!session || session.kind === 'break' || session.taskId === taskId) {
         return props;
     }
 
-    // Only the task segment ends here: the session, and so the countdown and
-    // the pomodoro count, carries on.
+    // Only the task segment ends here: the session carries on, so it must not
+    // count as a finished pomodoro yet.
     const { board, timer } = close(
         {
             ...props,
             timer: {
                 ...props.timer,
-                session: { ...session, plannedSeconds: Infinity },
+                session: { ...session, plannedSeconds: null },
             },
         },
         now,
@@ -205,6 +238,23 @@ export function switchTask(
     return {
         board,
         timer: open(timer, { ...session, taskId, id: tempId }, now),
+    };
+}
+
+/** Show the running clock the other way; the time so far counts either way. */
+export function switchMode(props: TimerProps, kind: TimerMode): TimerProps {
+    const { session } = props.timer;
+
+    if (!session || session.kind === 'break') {
+        return props;
+    }
+
+    return {
+        ...props,
+        timer: {
+            ...props.timer,
+            session: { ...session, kind, plannedSeconds: plannedSeconds(kind) },
+        },
     };
 }
 

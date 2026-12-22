@@ -251,7 +251,7 @@ function shiftDay(key: string, days: number): string {
         .slice(0, 10);
 }
 
-function dayLabel(key: string, today: string): string {
+export function dayLabel(key: string, today: string): string {
     if (key === today) {
         return 'Today';
     }

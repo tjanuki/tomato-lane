@@ -9,12 +9,13 @@ use App\Models\TimerSession;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * The pomodoro timer. The server stores only start and end times; the browser
- * works out the countdown from them.
+ * The pomodoro timer and stopwatch. The server stores only start and end times; the browser
+ * works out the clock from them.
  */
 class Timer
 {
@@ -28,31 +29,31 @@ class Timer
     public const BREAKS_PER_CYCLE = 4;
 
     /** A session stopped sooner than this was a mis-click and is not kept. */
-    public const MINIMUM_SECONDS = 15;
+    public const MINIMUM_SECONDS = 20;
 
     /** How far ahead the browser's clock may be when it reports 00:00. */
     private const CLOCK_TOLERANCE_SECONDS = 5;
 
-    /** Start a new pomodoro, ending whatever is running. */
-    public function start(User $user, Task $task): void
+    /** Start a new pomodoro or stopwatch, ending whatever is running. */
+    public function start(User $user, Task $task, TimerKind $kind = TimerKind::Pomodoro): void
     {
-        $this->transition($user, function (?TimerSession $running, CarbonImmutable $now) use ($user, $task) {
+        $this->transition($user, function (?TimerSession $running, CarbonImmutable $now) use ($user, $task, $kind) {
             $this->close($running, $now);
 
             $session = $user->timerSessions()->create([
-                'kind' => TimerKind::Pomodoro,
-                'planned_seconds' => self::WORK_SECONDS,
+                'kind' => $kind,
+                'planned_seconds' => $this->plannedSeconds($kind),
                 'started_at' => $now,
             ]);
             $this->openEntry($session, $task, $now);
         });
     }
 
-    /** Move the running pomodoro to another task without resetting it. */
+    /** Move the running clock to another task without resetting it. */
     public function switchTask(User $user, Task $task): void
     {
         $this->transition($user, function (?TimerSession $running, CarbonImmutable $now) use ($task) {
-            if ($running?->kind !== TimerKind::Pomodoro) {
+            if (! $running || $running->kind === TimerKind::Break) {
                 return;
             }
 
@@ -67,11 +68,24 @@ class Timer
         });
     }
 
-    /** Stop the running pomodoro. */
+    /**
+     * Show the running clock as a pomodoro or as a stopwatch. It is the same
+     * session: the time so far counts either way.
+     */
+    public function switchMode(User $user, TimerKind $kind): void
+    {
+        $this->transition($user, function (?TimerSession $running) use ($kind) {
+            if ($running && $running->kind !== TimerKind::Break) {
+                $running->update(['kind' => $kind, 'planned_seconds' => $this->plannedSeconds($kind)]);
+            }
+        });
+    }
+
+    /** Stop working. */
     public function stop(User $user): void
     {
         $this->transition($user, function (?TimerSession $running, CarbonImmutable $now) {
-            if ($running?->kind === TimerKind::Pomodoro) {
+            if ($running?->kind !== TimerKind::Break) {
                 $this->close($running, $now);
             }
         });
@@ -127,7 +141,7 @@ class Timer
     /**
      * What the board needs to draw the timer.
      *
-     * @return array{session: array{id: int, kind: string, startedAt: string, plannedSeconds: int, taskId: int|null, taskStartedAt: string|null}|null, nextBreakSeconds: int, lastTaskId: int|null, today: array{seconds: int, pomodoros: int, entries: list<array{id: int, taskId: int, startedAt: string, endedAt: string|null}>}}
+     * @return array{session: array{id: int, kind: string, startedAt: string, plannedSeconds: int|null, taskId: int|null, taskStartedAt: string|null}|null, nextBreakSeconds: int, lastTaskId: int|null, utcOffset: int, today: array{seconds: int, pomodoros: int, entries: list<array{id: int, taskId: int, date: string, from: string, to: string|null}>}}
      */
     public function snapshot(User $user): array
     {
@@ -148,20 +162,21 @@ class Timer
             ] : null,
             'nextBreakSeconds' => $this->nextBreakSeconds($user),
             'lastTaskId' => $user->timeEntries()->latest('started_at')->latest('id')->first()?->task_id,
+            'utcOffset' => CarbonImmutable::now(config()->string('app.user_timezone'))->utcOffset(),
             'today' => [
                 'seconds' => (int) $entries->clone()->sum('seconds'),
                 'pomodoros' => $user->timerSessions()
                     ->where('kind', TimerKind::Pomodoro)
-                    ->where('started_at', '>=', $from)
-                    ->where('started_at', '<', $until)
+                    ->whereHas('entries', fn (Builder $query) => $query
+                        ->where('started_at', '>=', $from)
+                        ->where('started_at', '<', $until))
                     ->whereRaw("ended_at >= started_at + planned_seconds * interval '1 second'")
                     ->count(),
                 'entries' => array_values($entries->clone()->latest('started_at')->latest('id')->limit(2)->get()
                     ->map(fn (TimeEntry $entry) => [
                         'id' => $entry->id,
                         'taskId' => $entry->task_id,
-                        'startedAt' => $entry->started_at->toIso8601ZuluString(),
-                        'endedAt' => $entry->ended_at?->toIso8601ZuluString(),
+                        ...$entry->wallClock(),
                     ])->all()),
             ],
         ];
@@ -180,6 +195,11 @@ class Timer
 
             $change($this->running($user), CarbonImmutable::now()->startOfSecond());
         });
+    }
+
+    private function plannedSeconds(TimerKind $kind): ?int
+    {
+        return $kind === TimerKind::Stopwatch ? null : self::WORK_SECONDS;
     }
 
     private function running(User $user): ?TimerSession
@@ -202,7 +222,7 @@ class Timer
 
         if ($session->kind === TimerKind::Break) {
             // A break nobody came back from still lasted only as planned.
-            $end = $end->min($session->started_at->addSeconds($session->planned_seconds));
+            $end = $end->min($session->started_at->addSeconds((int) $session->planned_seconds));
         } elseif ($session->started_at->diffInSeconds($end) < self::MINIMUM_SECONDS) {
             $session->delete();
 

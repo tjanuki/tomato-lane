@@ -1,11 +1,22 @@
 <script setup lang="ts">
-import { ChevronUp, Play, X } from '@lucide/vue';
+import {
+    ChevronUp,
+    Ellipsis,
+    Layers,
+    Play,
+    SquarePen,
+    Timer as TimerIcon,
+    X,
+} from '@lucide/vue';
 import { computed } from 'vue';
+import EntryMenu from '@/components/timer/EntryMenu.vue';
+import TomatoIcon from '@/components/timer/TomatoIcon.vue';
 import type { TimerState } from '@/composables/useTimer';
+import { useTimeLog } from '@/composables/useTimeLog';
 import { findTask } from '@/lib/board';
+import { formatTime } from '@/lib/timeLog';
 import { formatDuration } from '@/lib/timer';
 import type { Column, Palette } from '@/types/board';
-import type { TimeEntry } from '@/types/timer';
 
 /*
  * A copy of KanbanFlow's panel. The top part is placed by pixel on purpose:
@@ -16,13 +27,14 @@ const props = defineProps<{
     timer: TimerState;
     board: Column[];
     palette: Palette;
-    timezone: string;
     /** The card open next to the panel; null in the toolbar dropdown. */
     openTaskId: number | null;
     collapsible?: boolean;
 }>();
 
 defineEmits<{ collapse: [] }>();
+
+const log = useTimeLog();
 
 const dot = (color: string) =>
     (props.palette[color] ?? props.palette.white).dot;
@@ -35,6 +47,13 @@ const canSelectOpenTask = computed(
         props.openTaskId !== props.timer.task?.id,
 );
 
+// Start works on the chosen task or else on the open card.
+const startTaskId = computed(() => {
+    const id = props.timer.task?.id ?? props.openTaskId;
+
+    return id !== null && id > 0 ? id : null;
+});
+
 const entries = computed(() =>
     props.timer.today.entries.flatMap((entry) => {
         const task = findTask(props.board, entry.taskId)?.task;
@@ -43,34 +62,39 @@ const entries = computed(() =>
     }),
 );
 
-const time = (iso: string) =>
-    new Intl.DateTimeFormat('en-US', {
-        timeZone: props.timezone,
-        hour: 'numeric',
-        minute: '2-digit',
-    }).format(new Date(iso));
+const label = computed(() => {
+    if (props.timer.resting) {
+        return 'Break time';
+    }
 
-const range = (entry: TimeEntry) =>
-    `${time(entry.startedAt)} — ${entry.endedAt ? time(entry.endedAt) : 'pending'}`;
+    return props.timer.mode === 'stopwatch'
+        ? 'Session time'
+        : 'Time until break';
+});
+
+const footerClass =
+    'flex h-[50.5px] flex-1 flex-col items-center justify-center gap-[7px] text-[10px]/3 text-[#ececec] hover:bg-[#343434]';
 </script>
 
 <template>
     <section
-        class="timer-font w-[260px] shrink-0 overflow-hidden rounded bg-[#3e3e3e] pb-3 text-white shadow-lg"
-        aria-label="Pomodoro timer"
+        class="timer-font w-[260px] shrink-0 overflow-hidden rounded bg-[#3e3e3e] text-white shadow-lg"
+        aria-label="Timer"
     >
         <div class="relative h-[154px]">
             <h2 class="absolute top-[8px] left-[15px] text-lg/6 font-bold">
-                Pomodoro
+                {{ timer.mode === 'stopwatch' ? 'Stopwatch' : 'Pomodoro' }}
             </h2>
             <div class="absolute top-[6px] right-2 flex">
                 <button
-                    v-if="timer.resting"
+                    v-if="timer.active && !timer.working"
                     type="button"
                     class="flex size-7 items-center justify-center rounded hover:bg-white/10"
-                    title="End the break"
-                    aria-label="End the break"
-                    @click="timer.endBreak()"
+                    :title="timer.resting ? 'End the break' : 'Close the timer'"
+                    :aria-label="
+                        timer.resting ? 'End the break' : 'Close the timer'
+                    "
+                    @click="timer.dismiss()"
                 >
                     <X class="size-5" />
                 </button>
@@ -89,11 +113,14 @@ const range = (entry: TimeEntry) =>
             <p
                 class="absolute top-[43px] left-[15px] text-xs/4 font-bold text-white/80"
             >
-                {{ timer.resting ? 'Break time' : 'Time until break' }}
+                {{ label }}
             </p>
             <p
                 class="timer-digits absolute top-[59px] left-[15px]"
-                :class="{ invisible: timer.hidden }"
+                :class="{
+                    invisible: timer.hidden,
+                    'timer-digits-long': timer.text.length > 5,
+                }"
                 role="timer"
                 data-test="timer-digits"
             >
@@ -121,8 +148,8 @@ const range = (entry: TimeEntry) =>
                 v-else
                 type="button"
                 class="absolute top-[60px] left-[140px] flex h-[45px] w-[105px] items-center gap-1.5 rounded-sm border border-white/10 bg-[#4c4c4c] pl-[9px] text-xl font-bold hover:bg-[#565656] disabled:opacity-50"
-                :disabled="!timer.task || timer.task.id < 0"
-                @click="timer.task && timer.start(timer.task.id)"
+                :disabled="startTaskId === null"
+                @click="startTaskId !== null && timer.start(startTaskId)"
             >
                 <Play class="size-6 shrink-0 fill-[#7fdc8b] text-[#7fdc8b]" />
                 Start
@@ -180,18 +207,66 @@ const range = (entry: TimeEntry) =>
                     :key="entry.id"
                     class="h-[44px] rounded-sm bg-[#4b4b4b] px-[5px] pt-1 leading-[18px]"
                 >
-                    <p class="flex items-center gap-[5px]">
+                    <div class="flex items-center gap-[5px]">
                         <span
                             class="size-2.5 shrink-0 rounded-full"
                             :style="{ backgroundColor: dot(entry.task.color) }"
                         />
-                        <span class="truncate">{{ entry.task.name }}</span>
-                    </p>
+                        <span class="flex-1 truncate">
+                            {{ entry.task.name }}
+                        </span>
+                        <!-- Not until the server knows the entry. -->
+                        <span v-if="entry.id > 0" class="-my-1">
+                            <EntryMenu :entries="[entry]" />
+                        </span>
+                    </div>
                     <p class="pl-[15px] text-white/80 italic">
-                        {{ range(entry) }}
+                        {{ formatTime(entry.from) }} —
+                        {{ entry.to ? formatTime(entry.to) : 'pending' }}
                     </p>
                 </li>
             </ul>
+            <button
+                v-if="entries.length > 1"
+                type="button"
+                class="mx-auto flex h-[22px] w-10 items-center justify-center text-[#898989] hover:text-white"
+                title="Show all in the timer log"
+                aria-label="Show all in the timer log"
+                @click="log.openLog()"
+            >
+                <Ellipsis class="size-[18px]" />
+            </button>
+            <div v-else class="h-3" />
+        </div>
+
+        <div class="mt-1 flex bg-[#2d2d2d]">
+            <button
+                type="button"
+                :class="footerClass"
+                :title="
+                    timer.mode === 'stopwatch'
+                        ? 'Switch to Pomodoro mode'
+                        : 'Switch to Stopwatch mode'
+                "
+                @click="timer.toggleMode()"
+            >
+                <template v-if="timer.mode === 'stopwatch'">
+                    <TomatoIcon class="size-[15px]" /> Pomodoro
+                </template>
+                <template v-else>
+                    <TimerIcon class="size-[15px]" /> Stopwatch
+                </template>
+            </button>
+            <button
+                type="button"
+                :class="footerClass"
+                @click="log.add(openTaskId ?? timer.task?.id ?? null)"
+            >
+                <SquarePen class="size-[15px]" /> Add time
+            </button>
+            <button type="button" :class="footerClass" @click="log.openLog()">
+                <Layers class="size-[15px]" /> Log
+            </button>
         </div>
     </section>
 </template>
