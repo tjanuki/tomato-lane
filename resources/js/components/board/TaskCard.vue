@@ -57,7 +57,7 @@ const itemClass =
             <div
                 :data-task-id="task.id"
                 :data-pending="pending || undefined"
-                class="group relative cursor-grab rounded-md px-3 py-2.5 text-[13px] shadow-sm transition-shadow select-none active:cursor-grabbing"
+                class="group relative cursor-pointer rounded-md px-3 py-2.5 text-[13px] shadow-sm transition-shadow select-none"
                 :class="{ 'opacity-60': pending }"
                 :style="{
                     backgroundColor: tint.bg,

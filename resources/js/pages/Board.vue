@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onBeforeUpdate, onMounted, ref } from 'vue';
 import BoardColumn from '@/components/board/BoardColumn.vue';
 import type { TaskCommand } from '@/components/board/TaskCard.vue';
 import TaskDetailSheet from '@/components/board/TaskDetailSheet.vue';
@@ -14,6 +14,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { useBoardActions } from '@/composables/useBoardActions';
+import { settleDrop } from '@/composables/useTaskSortable';
 import { findTask } from '@/lib/board';
 import { board as boardRoute } from '@/routes';
 import type { BoardPageProps, Task } from '@/types/board';
@@ -26,6 +27,8 @@ defineOptions({
 
 const props = defineProps<BoardPageProps>();
 const actions = useBoardActions();
+
+onBeforeUpdate(settleDrop);
 
 // Re-evaluated every minute so the Done column's "Today" rolls over at midnight.
 const now = ref(new Date());

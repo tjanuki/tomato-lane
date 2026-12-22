@@ -170,3 +170,33 @@
         @apply bg-background text-foreground;
     }
 }
+
+/*
+  Dragging a card (see useTaskSortable). !important is needed because cards
+  carry their colours, and Sortable its copy's opacity, as inline styles.
+*/
+.task-drag-copy {
+    opacity: 0.8 !important;
+    transition: none;
+}
+
+.task-drop-slot {
+    background-color: color-mix(
+        in srgb,
+        var(--foreground) 2%,
+        transparent
+    ) !important;
+    /* Kept but invisible, so the slot stays exactly as tall as the card. */
+    border-color: transparent !important;
+    box-shadow: none !important;
+    transition: none;
+}
+
+.task-drop-slot > * {
+    visibility: hidden;
+}
+
+body.is-dragging-task,
+body.is-dragging-task * {
+    cursor: move !important;
+}

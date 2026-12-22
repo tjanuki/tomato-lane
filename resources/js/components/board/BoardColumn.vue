@@ -4,7 +4,7 @@ import { computed, nextTick, ref } from 'vue';
 import type { TaskCommand } from '@/components/board/TaskCard.vue';
 import TaskCard from '@/components/board/TaskCard.vue';
 import { useTaskSortable } from '@/composables/useTaskSortable';
-import { doneGroups } from '@/lib/board';
+import { dayKey, doneGroups } from '@/lib/board';
 import type { Column, DoneGroup, Palette } from '@/types/board';
 
 const props = defineProps<{
@@ -41,6 +41,8 @@ const groups = computed<DoneGroup[]>(() =>
         ? doneGroups(props.column.tasks, props.timezone, props.now)
         : [{ key: null, label: '', tasks: props.column.tasks }],
 );
+
+const today = computed(() => dayKey(props.now.toISOString(), props.timezone));
 
 const tint = (color: string) => props.palette[color] ?? props.palette.white;
 
@@ -121,7 +123,9 @@ function stopAdding() {
             <template v-for="group in groups" :key="group.key ?? 'none'">
                 <div
                     v-if="group.label"
-                    class="border-b border-border px-1 pt-1 pb-0.5 text-xs font-semibold text-muted-foreground"
+                    data-group-heading
+                    :data-today="group.key === today || undefined"
+                    class="border-b border-border px-1 pt-1 pb-0.5 text-xs font-semibold text-muted-foreground data-drop-target:border-foreground/45 data-drop-target:text-foreground"
                 >
                     {{ group.label }}
                 </div>
