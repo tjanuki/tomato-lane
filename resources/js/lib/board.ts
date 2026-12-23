@@ -3,7 +3,7 @@
  * input, so they can run inside Inertia's optimistic callbacks, which may be
  * replayed when overlapping requests settle.
  */
-import type { Column, DoneGroup, Task } from '@/types/board';
+import type { Column, DoneGroup, SubTask, Task } from '@/types/board';
 
 type Location = { column: Column; index: number; task: Task };
 
@@ -208,6 +208,59 @@ export function removeTask(board: Column[], taskId: number): Column[] {
         ...column,
         tasks: column.tasks.filter((task) => task.id !== taskId),
     }));
+}
+
+function mapTasks(board: Column[], change: (task: Task) => Task): Column[] {
+    return board.map((column) => ({
+        ...column,
+        tasks: column.tasks.map(change),
+    }));
+}
+
+export type TaskChanges = Partial<Pick<Task, 'name' | 'color' | 'description'>>;
+
+export function updateTask(
+    board: Column[],
+    taskId: number,
+    changes: TaskChanges,
+): Column[] {
+    return mapTasks(board, (task) =>
+        task.id === taskId ? { ...task, ...changes } : task,
+    );
+}
+
+export function addSubTask(
+    board: Column[],
+    taskId: number,
+    subTask: SubTask,
+): Column[] {
+    return mapTasks(board, (task) =>
+        task.id === taskId
+            ? { ...task, subTasks: [...task.subTasks, subTask] }
+            : task,
+    );
+}
+
+export function removeSubTask(board: Column[], subTaskId: number): Column[] {
+    return mapTasks(board, (task) => ({
+        ...task,
+        subTasks: task.subTasks.filter((subTask) => subTask.id !== subTaskId),
+    }));
+}
+
+/** Unknown ids are skipped, and columns that are not listed go last. */
+export function reorderColumns(
+    board: Column[],
+    orderedIds: number[],
+): Column[] {
+    const listed = orderedIds
+        .map((id) => board.find((column) => column.id === id))
+        .filter((column) => column !== undefined);
+
+    return [
+        ...listed,
+        ...board.filter((column) => !orderedIds.includes(column.id)),
+    ];
 }
 
 export function setSubTaskFinished(

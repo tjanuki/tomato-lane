@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Enums\TimerKind;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -41,6 +43,18 @@ class TimerSession extends Model
     public function entries(): HasMany
     {
         return $this->hasMany(TimeEntry::class);
+    }
+
+    /**
+     * Pomodoros that reached 00:00.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function completedPomodoros(Builder $query): void
+    {
+        $query->where('kind', TimerKind::Pomodoro)
+            ->whereRaw("ended_at >= started_at + planned_seconds * interval '1 second'");
     }
 
     /** Whether this is a pomodoro that reached 00:00. */

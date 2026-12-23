@@ -47,7 +47,12 @@ export type LogPeriod =
     | 'all';
 
 export type TimeLogFilters = {
+    /** Either a period, or the days from and to (YYYY-MM-DD, both included). */
     period?: LogPeriod;
+    from?: string;
+    to?: string;
+    /** Only projects that count toward the weekly report. */
+    projects?: 'default';
     type?: LogEntry['type'];
     task_id?: number;
 };

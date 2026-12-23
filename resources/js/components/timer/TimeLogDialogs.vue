@@ -63,7 +63,7 @@ function confirmDelete() {
 </script>
 
 <template>
-    <TimerLogDialog :timer="timer" :palette="palette" />
+    <TimerLogDialog :timer="timer" :palette="palette" :utc-offset="utcOffset" />
 
     <Dialog
         :open="draft !== null"

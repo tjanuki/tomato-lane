@@ -29,7 +29,7 @@ class MoveTaskRequest extends FormRequest
                 'integer',
                 Rule::exists('columns', 'id')->where('user_id', $this->user()?->id),
             ],
-            'ordered_ids' => ['required', 'array', 'min:1', 'max:1000'],
+            'ordered_ids' => ['required', 'array', 'min:1', 'max:10000'],
             'ordered_ids.*' => ['integer', 'distinct'],
         ];
     }

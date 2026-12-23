@@ -13,6 +13,7 @@ import {
     minutesBetween,
     parseTime,
 } from '@/lib/timeLog';
+import { findTask } from '@/lib/board';
 import { formatDuration, wallClock, WORK_SECONDS } from '@/lib/timer';
 import timeEntries from '@/routes/time-entries';
 import type { Column } from '@/types/board';
@@ -27,6 +28,9 @@ const emit = defineEmits<{ close: []; saved: [] }>();
 
 const now = wallClock(Date.now(), props.utcOffset);
 const { entry } = props.draft;
+// An old card may no longer be on the board.
+const missingTask =
+    entry && !findTask(props.board, entry.taskId) ? entry : null;
 const workMinutes = WORK_SECONDS / 60;
 
 // A new entry starts out as the 25 minutes that just passed.
@@ -108,6 +112,9 @@ function submit() {
                 class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
             >
                 <option :value="null" disabled>Choose a task…</option>
+                <option v-if="missingTask" :value="missingTask.taskId">
+                    {{ missingTask.taskName ?? 'Older card' }}
+                </option>
                 <optgroup
                     v-for="column in board.filter((c) => c.tasks.length > 0)"
                     :key="column.id"

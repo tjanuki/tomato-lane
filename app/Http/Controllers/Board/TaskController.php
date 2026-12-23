@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Board;
 use App\Board\TaskPlacement;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Board\StoreTaskRequest;
+use App\Http\Requests\Board\UpdateTaskRequest;
 use App\Models\Column;
 use App\Models\Task;
 use App\Models\User;
@@ -25,6 +26,15 @@ class TaskController extends Controller
             'name' => trim($request->string('name')->toString()),
             'color' => $request->input('color') ?? BoardController::defaultColor($user)->value,
         ]);
+
+        return back();
+    }
+
+    public function update(UpdateTaskRequest $request, Task $task): RedirectResponse
+    {
+        Gate::authorize('update', $task);
+
+        $task->update($request->validated());
 
         return back();
     }

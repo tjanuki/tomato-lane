@@ -166,11 +166,10 @@ class Timer
             'today' => [
                 'seconds' => (int) $entries->clone()->sum('seconds'),
                 'pomodoros' => $user->timerSessions()
-                    ->where('kind', TimerKind::Pomodoro)
+                    ->completedPomodoros()
                     ->whereHas('entries', fn (Builder $query) => $query
                         ->where('started_at', '>=', $from)
                         ->where('started_at', '<', $until))
-                    ->whereRaw("ended_at >= started_at + planned_seconds * interval '1 second'")
                     ->count(),
                 'entries' => array_values($entries->clone()->latest('started_at')->latest('id')->limit(2)->get()
                     ->map(fn (TimeEntry $entry) => [

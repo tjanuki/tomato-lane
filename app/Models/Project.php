@@ -17,10 +17,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $user_id
  * @property TaskColor $color
  * @property string $name
+ * @property bool $is_default Counts toward planned hours and the weekly report.
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['color', 'name'])]
+#[Fillable(['color', 'name', 'is_default'])]
 class Project extends Model
 {
     /** @use HasFactory<ProjectFactory> */
@@ -30,6 +31,7 @@ class Project extends Model
     {
         return [
             'color' => TaskColor::class,
+            'is_default' => 'boolean',
         ];
     }
 

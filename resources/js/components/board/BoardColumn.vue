@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Plus } from '@lucide/vue';
 import { computed, nextTick, ref } from 'vue';
+import ColorMenu from '@/components/board/ColorMenu.vue';
 import type { TaskCommand } from '@/components/board/TaskCard.vue';
 import TaskCard from '@/components/board/TaskCard.vue';
 import { useTaskSortable } from '@/composables/useTaskSortable';
@@ -16,11 +17,18 @@ const props = defineProps<{
     selectedTaskId: number | null;
     timer: TimerState;
     isLast: boolean;
+    /** The colour the next card gets. */
+    newColor: string;
+    /** Cards of Done that are too old to be listed. */
+    olderCount: number;
 }>();
 
 const emit = defineEmits<{
     drop: [taskId: number, columnId: number, orderedIds: number[]];
     create: [columnId: number, name: string];
+    pickColor: [color: string];
+    editProjects: [];
+    showOlder: [];
     open: [taskId: number];
     toggleSubTask: [subTaskId: number, finished: boolean];
     command: [command: TaskCommand, taskId: number];
@@ -67,8 +75,18 @@ function submit() {
     }
 }
 
+// Choosing a colour for the card moves the focus into the menu for a moment.
+const choosingColor = ref(false);
+
+function backToInput(event: Event) {
+    if (input.value) {
+        event.preventDefault();
+        input.value.focus();
+    }
+}
+
 function stopAdding() {
-    if (draft.value.trim() === '') {
+    if (!choosingColor.value && draft.value.trim() === '') {
         adding.value = false;
         draft.value = '';
     }
@@ -153,14 +171,44 @@ function stopAdding() {
             </template>
         </div>
 
-        <form v-if="adding" class="px-2 pb-3" @submit.prevent="submit">
+        <button
+            v-if="olderCount > 0"
+            type="button"
+            class="mx-2 mb-3 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-muted-foreground/10 hover:text-foreground"
+            @click="emit('showOlder')"
+        >
+            Show {{ olderCount }} older
+            {{ olderCount === 1 ? 'card' : 'cards' }}
+        </button>
+
+        <form
+            v-if="adding"
+            class="flex items-center gap-1.5 px-2 pb-3"
+            @submit.prevent="submit"
+        >
+            <ColorMenu
+                v-model:open="choosingColor"
+                :palette="palette"
+                :selected="newColor"
+                label="Color of the new card"
+                editable
+                class="flex size-8 shrink-0 items-center justify-center rounded-md hover:bg-muted-foreground/10"
+                @pick="(color) => emit('pickColor', color)"
+                @edit="emit('editProjects')"
+                @closed="backToInput"
+            >
+                <span
+                    class="size-4 rounded-full"
+                    :style="{ backgroundColor: tint(newColor).dot }"
+                />
+            </ColorMenu>
             <input
                 ref="input"
                 v-model="draft"
                 type="text"
                 maxlength="255"
                 placeholder="Card name, then Enter"
-                class="w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                class="w-full min-w-0 rounded-md border border-input bg-background px-2.5 py-1.5 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 :aria-label="`New card in ${column.name}`"
                 @keydown.esc="
                     draft = '';

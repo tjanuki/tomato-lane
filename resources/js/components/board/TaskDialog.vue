@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ListChecks, Trash2, X } from '@lucide/vue';
+import { AlignLeft, ChevronDown, ListChecks, Trash2, X } from '@lucide/vue';
 import {
     DialogClose,
     DialogContent,
@@ -10,10 +10,13 @@ import {
     DialogTitle,
 } from 'reka-ui';
 import { computed, ref, watch } from 'vue';
+import ColorMenu from '@/components/board/ColorMenu.vue';
+import EditableText from '@/components/board/EditableText.vue';
 import TaskTimeLog from '@/components/board/TaskTimeLog.vue';
 import TaskTimerMenu from '@/components/board/TaskTimerMenu.vue';
 import TimerPanel from '@/components/timer/TimerPanel.vue';
 import type { TimerState } from '@/composables/useTimer';
+import type { TaskChanges } from '@/lib/board';
 import { formatDuration } from '@/lib/timer';
 import type { Column, Palette, Task } from '@/types/board';
 
@@ -35,7 +38,11 @@ const props = defineProps<{
 
 const emit = defineEmits<{
     close: [];
+    update: [taskId: number, changes: TaskChanges];
     toggleSubTask: [subTaskId: number, finished: boolean];
+    addSubTask: [taskId: number, name: string];
+    deleteSubTask: [subTaskId: number];
+    editProjects: [];
     delete: [task: Task];
 }>();
 
@@ -43,8 +50,22 @@ const emit = defineEmits<{
 const showLog = ref(false);
 watch(
     () => props.task?.id,
-    () => (showLog.value = false),
+    () => {
+        showLog.value = false;
+        newSubTask.value = '';
+    },
 );
+
+const newSubTask = ref('');
+
+function addSubTask() {
+    const name = newSubTask.value.trim();
+
+    if (props.task && name !== '') {
+        emit('addSubTask', props.task.id, name);
+        newSubTask.value = '';
+    }
+}
 
 const tint = computed(() =>
     props.task
@@ -73,6 +94,8 @@ function focusDialog(event: Event) {
     (event.target as HTMLElement).focus();
 }
 
+const sectionClass =
+    'mt-3.5 flex items-center gap-2 border-y border-black/10 bg-black/5 px-[30px] py-2 text-base font-medium';
 const actionClass =
     'group flex items-center gap-2.5 text-sm font-bold text-[#444] disabled:opacity-50';
 const actionIconClass =
@@ -145,7 +168,19 @@ const actionLabelClass =
                                 <DialogTitle
                                     class="pr-8 text-xl leading-7 font-bold"
                                 >
-                                    {{ task.name }}
+                                    <EditableText
+                                        :key="task.id"
+                                        :value="task.name"
+                                        label="Name"
+                                        :maxlength="255"
+                                        required
+                                        @save="
+                                            (name) =>
+                                                emit('update', task!.id, {
+                                                    name,
+                                                })
+                                        "
+                                    />
                                 </DialogTitle>
                                 <DialogDescription class="text-sm opacity-75">
                                     {{ column?.name
@@ -157,16 +192,40 @@ const actionLabelClass =
                                 <dl class="mt-3.5 flex gap-12 text-sm">
                                     <div>
                                         <dt class="opacity-75">Color</dt>
-                                        <dd
-                                            class="mt-0.5 flex items-center gap-1.5 text-base capitalize"
-                                        >
-                                            <span
-                                                class="size-4 rounded-full"
-                                                :style="{
-                                                    backgroundColor: tint.dot,
-                                                }"
-                                            />
-                                            {{ tint.project ?? task.color }}
+                                        <dd class="mt-0.5 text-base">
+                                            <ColorMenu
+                                                :palette="palette"
+                                                :selected="task.color"
+                                                label="Change the color"
+                                                editable
+                                                class="-mx-1.5 flex items-center gap-1.5 rounded px-1.5 hover:bg-black/5"
+                                                @pick="
+                                                    (color) =>
+                                                        emit(
+                                                            'update',
+                                                            task!.id,
+                                                            { color },
+                                                        )
+                                                "
+                                                @edit="emit('editProjects')"
+                                            >
+                                                <span
+                                                    class="size-4 rounded-full"
+                                                    :style="{
+                                                        backgroundColor:
+                                                            tint.dot,
+                                                    }"
+                                                />
+                                                <span class="capitalize">
+                                                    {{
+                                                        tint.project ??
+                                                        task.color
+                                                    }}
+                                                </span>
+                                                <ChevronDown
+                                                    class="size-4 opacity-60"
+                                                />
+                                            </ColorMenu>
                                         </dd>
                                     </div>
                                     <div>
@@ -182,9 +241,28 @@ const actionLabelClass =
                                 </dl>
                             </header>
 
-                            <h3
-                                class="mt-3.5 flex items-center gap-2 border-y border-black/10 bg-black/5 px-[30px] py-2 text-base font-medium"
-                            >
+                            <h3 :class="sectionClass">
+                                <AlignLeft class="size-5 opacity-70" />
+                                Description
+                            </h3>
+                            <div class="mt-3 px-[30px] text-[15px] leading-6">
+                                <EditableText
+                                    :key="task.id"
+                                    :value="task.description ?? ''"
+                                    label="Description"
+                                    placeholder="Add a description"
+                                    :maxlength="10000"
+                                    multiline
+                                    @save="
+                                        (text) =>
+                                            emit('update', task!.id, {
+                                                description: text || null,
+                                            })
+                                    "
+                                />
+                            </div>
+
+                            <h3 :class="sectionClass">
                                 <ListChecks class="size-5 opacity-70" />
                                 Subtasks
                                 <span class="font-normal opacity-75">
@@ -195,11 +273,14 @@ const actionLabelClass =
                                 <li
                                     v-for="subTask in task.subTasks"
                                     :key="subTask.id"
+                                    class="group/subtask flex items-start gap-2"
                                 >
-                                    <label class="flex items-center gap-2.5">
+                                    <label
+                                        class="flex min-w-0 flex-1 items-start gap-2.5"
+                                    >
                                         <input
                                             type="checkbox"
-                                            class="size-5 rounded"
+                                            class="mt-0.5 size-5 shrink-0 rounded"
                                             :style="{ accentColor: tint.dot }"
                                             :checked="subTask.finished"
                                             :disabled="subTask.id < 0"
@@ -214,6 +295,7 @@ const actionLabelClass =
                                             "
                                         />
                                         <span
+                                            class="min-w-0 wrap-anywhere"
                                             :class="{
                                                 'line-through opacity-60':
                                                     subTask.finished,
@@ -222,14 +304,34 @@ const actionLabelClass =
                                             {{ subTask.name }}
                                         </span>
                                     </label>
-                                </li>
-                                <li
-                                    v-if="task.subTasks.length === 0"
-                                    class="text-sm opacity-75"
-                                >
-                                    No subtasks yet.
+                                    <button
+                                        type="button"
+                                        class="flex size-6 shrink-0 items-center justify-center rounded opacity-0 group-hover/subtask:opacity-60 hover:bg-black/10 hover:opacity-100! focus-visible:opacity-100 pointer-coarse:opacity-60"
+                                        :disabled="subTask.id < 0"
+                                        :title="`Delete ${subTask.name}`"
+                                        :aria-label="`Delete ${subTask.name}`"
+                                        @click="
+                                            emit('deleteSubTask', subTask.id)
+                                        "
+                                    >
+                                        <X class="size-4" />
+                                    </button>
                                 </li>
                             </ul>
+                            <form
+                                class="mt-2.5 px-[30px]"
+                                @submit.prevent="addSubTask"
+                            >
+                                <input
+                                    v-model="newSubTask"
+                                    type="text"
+                                    maxlength="255"
+                                    placeholder="Add a subtask, then Enter"
+                                    aria-label="New subtask"
+                                    :disabled="task.id < 0"
+                                    class="h-8 w-full rounded border border-black/15 bg-white/50 px-2.5 text-[15px] outline-none placeholder:text-black/50 focus:bg-white/80 focus:ring-2 focus:ring-black/25"
+                                />
+                            </form>
                         </template>
                     </article>
 

@@ -12,6 +12,7 @@ export type Task = {
     /** Negative while an optimistic create or copy is waiting for the server. */
     id: number;
     name: string;
+    description: string | null;
     color: string;
     /** ISO 8601 in UTC, or null when the card is not done. */
     completedAt: string | null;
@@ -38,9 +39,22 @@ export type Tint = {
 
 export type Palette = Record<string, Tint>;
 
+/** A user's name for one palette colour. */
+export type Project = {
+    id: number;
+    name: string;
+    color: string;
+    /** Counts toward the planned hours and the weekly report. */
+    isDefault: boolean;
+};
+
 export type BoardPageProps = {
     board: Column[];
     palette: Palette;
+    /** By name. */
+    projects: Project[];
+    /** Cards completed too long ago to be on the board. */
+    olderDone: number;
     defaultColor: string;
     timezone: string;
     timer: TimerSnapshot;

@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onBeforeUpdate, onMounted, ref } from 'vue';
+import { router } from '@inertiajs/vue3';
+import { ChartColumn, Columns3Cog, Palette } from '@lucide/vue';
 import BoardColumn from '@/components/board/BoardColumn.vue';
+import ColumnsDialog from '@/components/board/ColumnsDialog.vue';
+import ProjectsDialog from '@/components/board/ProjectsDialog.vue';
 import type { TaskCommand } from '@/components/board/TaskCard.vue';
 import TaskDialog from '@/components/board/TaskDialog.vue';
+import PomodoroStatsDialog from '@/components/reports/PomodoroStatsDialog.vue';
 import TimeLogDialogs from '@/components/timer/TimeLogDialogs.vue';
 import TimerPill from '@/components/timer/TimerPill.vue';
 import { Button } from '@/components/ui/button';
@@ -53,6 +58,38 @@ const selected = computed(() =>
         : findTask(props.board, selectedTaskId.value),
 );
 
+const editingProjects = ref(false);
+const editingColumns = ref(false);
+const showingStats = ref(false);
+
+const toolbar = [
+    {
+        label: 'Pomodoro statistics',
+        icon: ChartColumn,
+        open: () => (showingStats.value = true),
+    },
+    {
+        label: 'Edit projects',
+        icon: Palette,
+        open: () => (editingProjects.value = true),
+    },
+    {
+        label: 'Edit columns',
+        icon: Columns3Cog,
+        open: () => (editingColumns.value = true),
+    },
+];
+
+// New cards keep the colour that was chosen last.
+const pickedColor = ref<string | null>(null);
+const newColor = computed(() => pickedColor.value ?? props.defaultColor);
+
+const showOlder = () =>
+    router.reload({
+        data: { done: 'all' },
+        only: ['board', 'olderDone'],
+    });
+
 const pendingDelete = ref<Task | null>(null);
 
 function onCommand(command: TaskCommand, taskId: number) {
@@ -83,6 +120,20 @@ function confirmDelete() {
 </script>
 
 <template>
+    <Teleport defer to="#page-actions">
+        <Button
+            v-for="item in toolbar"
+            :key="item.label"
+            variant="ghost"
+            size="icon"
+            class="size-8 text-muted-foreground"
+            :title="item.label"
+            :aria-label="item.label"
+            @click="item.open"
+        >
+            <component :is="item.icon" />
+        </Button>
+    </Teleport>
     <TimerPill
         :timer="timer"
         :board="board"
@@ -101,11 +152,15 @@ function confirmDelete() {
             :selected-task-id="selectedTaskId"
             :timer="timer"
             :is-last="index === board.length - 1"
+            :new-color="newColor"
+            :older-count="column.kind === 'done' ? olderDone : 0"
             @drop="actions.moveTask"
             @create="
-                (columnId, name) =>
-                    actions.createTask(columnId, name, defaultColor)
+                (columnId, name) => actions.createTask(columnId, name, newColor)
             "
+            @pick-color="(color) => (pickedColor = color)"
+            @edit-projects="editingProjects = true"
+            @show-older="showOlder"
             @open="(taskId) => (selectedTaskId = taskId)"
             @toggle-sub-task="actions.setSubTaskFinished"
             @command="onCommand"
@@ -120,7 +175,11 @@ function confirmDelete() {
         :timezone="timezone"
         :timer="timer"
         @close="selectedTaskId = null"
+        @update="actions.updateTask"
         @toggle-sub-task="actions.setSubTaskFinished"
+        @add-sub-task="actions.addSubTask"
+        @delete-sub-task="actions.deleteSubTask"
+        @edit-projects="editingProjects = true"
         @delete="(task) => (pendingDelete = task)"
     />
 
@@ -130,6 +189,21 @@ function confirmDelete() {
         :palette="palette"
         :utc-offset="props.timer.utcOffset"
     />
+
+    <ProjectsDialog
+        v-model:open="editingProjects"
+        :projects="projects"
+        :palette="palette"
+    />
+    <ColumnsDialog
+        v-model:open="editingColumns"
+        :board="board"
+        @add="actions.addColumn"
+        @update="actions.updateColumn"
+        @reorder="actions.reorderColumns"
+        @delete="actions.deleteColumn"
+    />
+    <PomodoroStatsDialog v-model:open="showingStats" />
 
     <Dialog
         :open="pendingDelete !== null"

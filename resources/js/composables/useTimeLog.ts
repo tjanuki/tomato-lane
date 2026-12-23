@@ -7,7 +7,7 @@ import type { LogEntry, TimeEntry, TimeLogFilters } from '@/types/timer';
 /** What the time entry form opens with. */
 export type EntryDraft = {
     /** The entry being corrected; null to add one. */
-    entry: TimeEntry | null;
+    entry: (TimeEntry & { taskName?: string }) | null;
     taskId: number | null;
     /** The day to add to; today when null. */
     date: string | null;
@@ -32,7 +32,7 @@ export function provideTimeLog() {
         add(taskId: number | null = null, date: string | null = null) {
             state.draft.value = { entry: null, taskId, date };
         },
-        edit(entry: TimeEntry) {
+        edit(entry: TimeEntry & { taskName?: string }) {
             state.draft.value = {
                 entry,
                 taskId: entry.taskId,

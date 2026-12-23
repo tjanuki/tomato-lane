@@ -3,7 +3,6 @@
 namespace App\Timer;
 
 use App\Enums\EntryType;
-use App\Enums\LogPeriod;
 use App\Models\Task;
 use App\Models\TimeEntry;
 use App\Models\User;
@@ -20,9 +19,9 @@ class TimeLog
      *
      * @return list<array{id: int, taskId: int, taskName: string, color: string, date: string, from: string, to: string|null, seconds: int, type: string, sessionId: int|null, completed: bool}>
      */
-    public function entries(User $user, LogPeriod $period, ?EntryType $type, ?int $taskId): array
+    public function entries(User $user, LogFilter $filter): array
     {
-        return array_values($this->query($user, $period, $type, $taskId)->get()
+        return array_values($this->query($user, $filter)->get()
             ->map(fn (TimeEntry $entry) => [
                 'id' => $entry->id,
                 'taskId' => $entry->task_id,
@@ -42,13 +41,13 @@ class TimeLog
      *
      * @return list<list<string>>
      */
-    public function exportRows(User $user, LogPeriod $period, ?EntryType $type, ?int $taskId): array
+    public function exportRows(User $user, LogFilter $filter): array
     {
         $timezone = config()->string('app.user_timezone');
         $rows = [];
         $total = 0.0;
 
-        $groups = $this->query($user, $period, $type, $taskId)->get()
+        $groups = $this->query($user, $filter)->get()
             ->groupBy(fn (TimeEntry $entry) => $entry->started_at->setTimezone($timezone)->toDateString().'|'.$entry->task_id)
             ->sortKeysUsing(fn (string $a, string $b) => substr($b, 0, 10) <=> substr($a, 0, 10));
 
@@ -123,15 +122,18 @@ class TimeLog
     }
 
     /** @return Builder<TimeEntry> */
-    private function query(User $user, LogPeriod $period, ?EntryType $type, ?int $taskId): Builder
+    private function query(User $user, LogFilter $filter): Builder
     {
         return TimeEntry::query()
             ->with(['task', 'session'])
             ->where('user_id', $user->id)
             ->whereNotNull('ended_at')
-            ->when($period->start(), fn (Builder $query, CarbonImmutable $start) => $query->where('started_at', '>=', $start))
-            ->when($taskId, fn (Builder $query) => $query->where('task_id', $taskId))
-            ->when($type, fn (Builder $query, EntryType $type) => $type === EntryType::Manual
+            ->when($filter->from, fn (Builder $query, CarbonImmutable $from) => $query->where('started_at', '>=', $from))
+            ->when($filter->until, fn (Builder $query, CarbonImmutable $until) => $query->where('started_at', '<', $until))
+            ->when($filter->taskId, fn (Builder $query, int $taskId) => $query->where('task_id', $taskId))
+            ->when($filter->defaultProjects, fn (Builder $query) => $query->whereHas('task', fn (Builder $task) => $task
+                ->whereIn('color', $user->projects()->where('is_default', true)->select('color'))))
+            ->when($filter->type, fn (Builder $query, EntryType $type) => $type === EntryType::Manual
                 ? $query->whereNull('timer_session_id')
                 : $query->whereRelation('session', 'kind', $type->value))
             ->orderBy('started_at')

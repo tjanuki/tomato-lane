@@ -19,6 +19,7 @@ function task(id: number): Task {
     return {
         id,
         name: `Task ${id}`,
+        description: null,
         color: 'blue',
         completedAt: null,
         secondsSpent: 60,

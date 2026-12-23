@@ -11,4 +11,9 @@ class SubTaskPolicy
     {
         return $subTask->task->user_id === $user->id;
     }
+
+    public function delete(User $user, SubTask $subTask): bool
+    {
+        return $subTask->task->user_id === $user->id;
+    }
 }

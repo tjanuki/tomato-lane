@@ -46,6 +46,85 @@ PHP, Laravel and Postgres all run in UTC, and timestamps are stored as
 for calendar boundaries the user sees, such as which cards the Done column
 groups under "Today".
 
+## Projects and planned hours
+
+A project is a name for a card colour ("Edit projects" on the board). Projects
+marked as default are the ones the dashboard holds against the planned hours,
+and the ones "Projects: Default only" leaves in the timer log's CSV, which the
+weekly report reads.
+
+Plan a month from the command line, then correct single days on the dashboard:
+
+```bash
+php artisan app:initialize-estimation 2027-01 --weekly=30,32,32,18,0 --mon=6 --wed=4
+```
+
+`--weekly` is the maximum for each Monday to Sunday week the month touches. Days
+with an option of their own come first, the other weekdays share the rest, and
+Saturday gets the remainder. Days that are already planned never change. Weeks
+without a maximum get `ESTIMATION_BASE_SECONDS` (6 hours) per weekday.
+
+## Importing from kanbanflow-dashboard
+
+`app:import-kanbanflow` reads the old database through the `KANBANFLOW_DB_*`
+settings and never writes to it. Rehearse with `--dry-run`; it prints the hours
+in both apps, which should be the same.
+
+```bash
+KANBANFLOW_DB_CONNECTION=sqlite \
+KANBANFLOW_DB_DATABASE=~/Codes/kanbanflow-dashboard/database/database.sqlite \
+php artisan app:import-kanbanflow you@example.com --dry-run
+```
+
+- Cards that KanbanFlow's webhook created were never on a board. They go to
+  Done on their date.
+- Those cards have a total but no time entries. The import makes up one manual
+  entry per card on the card's date, from 8:00 on, so that all hours still count
+  on the same day.
+- The old app stored times without a timezone. `--timezone` says which one it
+  was, and `--until` when it changed to `APP_USER_TIMEZONE`.
+- A board that is in use is refused. `--replace` deletes its cards, time,
+  projects and planned days first, after a question.
+
+## Production
+
+First-time setup on the server, as the user that deploys:
+
+1. Point the domain in `deploy/nginx.conf` at the server, clone the repository
+   to `/var/www/tomato-lane`, and make `storage` and `bootstrap/cache` writable
+   for `www-data`.
+2. Create `.env` from `.env.example` with at least:
+
+    ```ini
+    APP_ENV=production
+    APP_DEBUG=false
+    APP_URL=https://tomato-lane.januki.ca
+    REGISTRATION_ENABLED=false
+    LOG_LEVEL=warning
+    SESSION_SECURE_COOKIE=true
+    DB_DATABASE=kanbanflow
+    DB_USERNAME=kanbanflow
+    DB_PASSWORD=...
+    ```
+
+    Mail is only needed for password resets.
+
+3. Run `composer install --no-dev` and `php artisan key:generate`.
+4. Run `deploy/deploy.sh` on your own machine. It also does every later deploy:
+   it builds the assets locally, then updates the code and the database.
+5. Install `deploy/nginx.conf` and run certbot.
+6. Create the account and import the old data, with the old app's MySQL login in
+   `KANBANFLOW_DB_USERNAME` and `KANBANFLOW_DB_PASSWORD`:
+
+    ```bash
+    php artisan app:create-user you@example.com
+    php artisan app:import-kanbanflow you@example.com \
+        --timezone=America/Toronto --until="2026-11-30 19:59+00" --dry-run
+    ```
+
+    `config:cache` ignores later changes to `.env`: run `php artisan optimize`
+    after adding the login, and again after removing it.
+
 ## Checks
 
 ```bash

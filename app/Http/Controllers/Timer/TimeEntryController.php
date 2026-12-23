@@ -23,13 +23,13 @@ class TimeEntryController extends Controller
     {
         return response()->json([
             'today' => CarbonImmutable::now(config()->string('app.user_timezone'))->toDateString(),
-            'entries' => $this->log->entries($user, ...$request->filters()),
+            'entries' => $this->log->entries($user, $request->filter()),
         ]);
     }
 
     public function export(TimeLogRequest $request, #[CurrentUser] User $user): StreamedResponse
     {
-        $rows = $this->log->exportRows($user, ...$request->filters());
+        $rows = $this->log->exportRows($user, $request->filter());
 
         return response()->streamDownload(function () use ($rows) {
             $file = fopen('php://output', 'w');

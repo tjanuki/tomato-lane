@@ -80,3 +80,23 @@ it('creates the default board when a user registers', function () {
         'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
     ]);
 });
+
+it('leaves out cards completed more than 30 days ago until all are asked for', function () {
+    // 14:00 in Vancouver.
+    $this->travelTo('2026-07-31 21:00:00');
+    $user = userWithBoard();
+    $done = boardColumn($user, 'Done');
+    Task::factory()->in($done, 0)->create(['name' => 'Recent', 'completed_at' => '2026-07-01 07:00:00+00']);
+    Task::factory()->in($done, 1)->create(['name' => 'Old', 'completed_at' => '2026-07-01 06:59:00+00']);
+    Task::factory()->in($done, 2)->create(['name' => 'Undated', 'completed_at' => null]);
+
+    $this->actingAs($user)->get(route('board'))->assertInertia(fn (Assert $page) => $page
+        ->has('board.2.tasks', 2)
+        ->where('board.2.tasks.0.name', 'Recent')
+        ->where('board.2.tasks.1.name', 'Undated')
+        ->where('olderDone', 1));
+
+    $this->get(route('board', ['done' => 'all']))->assertInertia(fn (Assert $page) => $page
+        ->has('board.2.tasks', 3)
+        ->where('olderDone', 0));
+});

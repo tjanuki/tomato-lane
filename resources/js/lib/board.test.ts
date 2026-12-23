@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
+    addSubTask,
     copyTask,
     dayKey,
     doneGroups,
     edgeOrder,
     moveTaskRight,
     placeTask,
+    removeSubTask,
     removeTask,
+    reorderColumns,
     setSubTaskFinished,
+    updateTask,
 } from '@/lib/board';
 import type { Column, ColumnKind, Task } from '@/types/board';
 
@@ -17,6 +21,7 @@ function task(id: number, completedAt: string | null = null): Task {
     return {
         id,
         name: `Task ${id}`,
+        description: null,
         color: 'blue',
         completedAt,
         secondsSpent: 0,
@@ -169,5 +174,41 @@ describe('doneGroups', () => {
     it('converts an instant to the local calendar day', () => {
         expect(dayKey('2026-11-10T06:00:00Z', VANCOUVER)).toBe('2026-11-09');
         expect(dayKey('2026-11-10T06:00:00Z', 'UTC')).toBe('2026-11-10');
+    });
+});
+
+describe('editing a card', () => {
+    const step = (id: number) => ({ id, name: `Step ${id}`, finished: false });
+    const board = [
+        column(1, 'list', [
+            { ...task(10), subTasks: [step(1), step(2)] },
+            task(11),
+        ]),
+    ];
+
+    it('changes only the given fields of the one card', () => {
+        const [{ tasks }] = updateTask(board, 10, { color: 'red' });
+
+        expect(tasks[0]).toEqual({ ...board[0].tasks[0], color: 'red' });
+        expect(tasks[1]).toEqual(board[0].tasks[1]);
+    });
+
+    it('adds a subtask at the end and removes one', () => {
+        const added = addSubTask(board, 10, step(3));
+        expect(added[0].tasks[0].subTasks.map((s) => s.id)).toEqual([1, 2, 3]);
+        expect(added[0].tasks[1].subTasks).toEqual([]);
+
+        const removed = removeSubTask(added, 1);
+        expect(removed[0].tasks[0].subTasks.map((s) => s.id)).toEqual([2, 3]);
+    });
+});
+
+describe('reorderColumns', () => {
+    it('keeps columns another tab added, at the end', () => {
+        const board = [1, 2, 3].map((id) => column(id, 'list', []));
+
+        expect(reorderColumns(board, [3, 99, 1]).map((c) => c.id)).toEqual([
+            3, 1, 2,
+        ]);
     });
 });

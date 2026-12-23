@@ -64,6 +64,20 @@ return [
             ]) : [],
         ],
 
+        // The old kanbanflow-dashboard, read by app:import-kanbanflow. MySQL in
+        // production, an SQLite file (a full path) in local development.
+        'kanbanflow' => [
+            'driver' => env('KANBANFLOW_DB_CONNECTION', 'mysql'),
+            'host' => env('KANBANFLOW_DB_HOST', '127.0.0.1'),
+            'port' => env('KANBANFLOW_DB_PORT', '3306'),
+            'database' => env('KANBANFLOW_DB_DATABASE', 'kanbanflow_dashboard'),
+            'username' => env('KANBANFLOW_DB_USERNAME', ''),
+            'password' => env('KANBANFLOW_DB_PASSWORD', ''),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+        ],
+
         'mariadb' => [
             'driver' => 'mariadb',
             'url' => env('DB_URL'),

@@ -208,3 +208,30 @@ it('keeps other users out', function () {
     // Their time does not block mine.
     addTime($this->task, '10:00', '10:30')->assertSessionHasNoErrors();
 });
+
+it('filters by days, both included, on the user\'s calendar', function () {
+    addTime($this->task, '23:40', '23:50', '2026-06-30');
+    addTime($this->task, '00:10', '00:20', '2026-07-01');
+    addTime($this->task, '23:40', '23:50', '2026-07-15');
+    addTime($this->task, '00:10', '00:20', '2026-07-16');
+
+    expect(array_column(logEntries(['from' => '2026-07-01', 'to' => '2026-07-15']), 'date'))->toBe(['2026-07-01', '2026-07-15'])
+        ->and(logEntries(['from' => '2026-07-15']))->toHaveCount(2)
+        ->and(logEntries(['to' => '2026-06-30']))->toHaveCount(1);
+
+    $this->getJson(route('time-entries.index', ['from' => 'July']))->assertUnprocessable();
+});
+
+it('exports only default projects when asked, for the weekly report', function () {
+    $this->user->projects()->create(['name' => 'Client', 'color' => 'blue', 'is_default' => true]);
+    $this->user->projects()->create(['name' => 'Health', 'color' => 'green']);
+    userWithBoard()->projects()->create(['name' => 'Not mine', 'color' => 'green', 'is_default' => true]);
+    $this->task->update(['color' => 'blue']);
+    $this->other->update(['color' => 'green']);
+    addTime($this->task, '09:00', '10:00');
+    addTime($this->other, '10:00', '11:00');
+
+    $csv = $this->get(route('time-entries.export', ['projects' => 'default']))->streamedContent();
+
+    expect($csv)->toContain('Write report')->not->toContain('Fix')->toContain('Total,,1.0');
+});
