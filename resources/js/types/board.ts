@@ -1,5 +1,3 @@
-import type { TimerSnapshot } from '@/types/timer';
-
 export type ColumnKind = 'list' | 'day' | 'done';
 
 export type SubTask = {
@@ -29,12 +27,21 @@ export type Column = {
     tasks: Task[];
 };
 
+/** As much of the board as it takes to choose a card. */
+export type CardChoices = {
+    id: number;
+    name: string;
+    tasks: Pick<Task, 'id' | 'name'>[];
+}[];
+
 export type Tint = {
     bg: string;
     dot: string;
     text: string;
     /** The user's project name for this colour, if any. */
     project: string | null;
+    /** The project counts toward the planned hours and the weekly report. */
+    isDefault: boolean;
 };
 
 export type Palette = Record<string, Tint>;
@@ -57,7 +64,6 @@ export type BoardPageProps = {
     olderDone: number;
     defaultColor: string;
     timezone: string;
-    timer: TimerSnapshot;
 };
 
 export type DoneGroup = {

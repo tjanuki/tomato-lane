@@ -3,13 +3,13 @@
 namespace App\Reports;
 
 use App\Enums\TaskColor;
-use App\Models\Estimate;
 use App\Models\Project;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use DateTimeImmutable;
 use DateTimeZone;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -29,13 +29,25 @@ class WorkReport
 
     private CarbonImmutable $today;
 
-    public function __construct(User $user)
+    /** @var array{CarbonImmutable, CarbonImmutable} The full weeks that the month touches. */
+    private array $weeks;
+
+    /** All of the user's time, or with a month (YYYY-MM) only what its weeks need. */
+    public function __construct(User $user, ?string $month = null)
     {
         $this->today = CarbonImmutable::now(config()->string('app.user_timezone'))->startOfDay();
+        $first = $month === null ? $this->today->startOfMonth() : CarbonImmutable::parse("$month-01", $this->today->getTimezone());
+        $this->weeks = [
+            $first->startOfWeek(CarbonInterface::MONDAY),
+            $first->endOfMonth()->endOfWeek(CarbonInterface::SUNDAY),
+        ];
+        $range = $month === null ? null : $this->weeks;
         $this->projects = $user->projects()->orderBy('name')->get()->toBase()->keyBy(fn (Project $project) => $project->color->value);
-        $this->planned = $user->estimates()->get()->toBase()
-            ->mapWithKeys(fn (Estimate $estimate) => [$estimate->date->toDateString() => $estimate->seconds])->all();
-        $this->spent = $this->secondsByDay($user);
+        // Years of days: plain rows, because models take ten times as long.
+        $this->planned = $user->estimates()->toBase()
+            ->when($range, fn (Builder $query, array $range) => $query->whereBetween('date', [$range[0]->toDateString(), $range[1]->toDateString()]))
+            ->pluck('seconds', 'date')->all();
+        $this->spent = $this->secondsByDay($user, $range);
     }
 
     public function hasDefaultProjects(): bool
@@ -75,18 +87,13 @@ class WorkReport
     }
 
     /**
-     * The Monday to Sunday weeks that a month (YYYY-MM) touches.
+     * The Monday to Sunday weeks that the month touches.
      *
      * @return list<array{date: string, planned: int|null, spent: int}>
      */
-    public function monthDays(string $month): array
+    public function monthDays(): array
     {
-        $first = CarbonImmutable::parse("$month-01", $this->today->getTimezone());
-
-        return $this->days(
-            $first->startOfWeek(CarbonInterface::MONDAY),
-            $first->endOfMonth()->endOfWeek(CarbonInterface::SUNDAY),
-        );
+        return $this->days(...$this->weeks);
     }
 
     /** @return list<array{date: string, planned: int|null, spent: int}> */
@@ -173,9 +180,10 @@ class WorkReport
      * Grouped here and not in SQL, so that the days do not depend on how
      * recent the database's own timezone data is.
      *
+     * @param  array{CarbonImmutable, CarbonImmutable}|null  $range
      * @return array<string, array<string, int>>
      */
-    private function secondsByDay(User $user): array
+    private function secondsByDay(User $user, ?array $range): array
     {
         $timezone = new DateTimeZone(config()->string('app.user_timezone'));
         $days = [];
@@ -183,6 +191,8 @@ class WorkReport
         $entries = $user->timeEntries()->toBase()
             ->join('tasks', 'tasks.id', '=', 'time_entries.task_id')
             ->whereNotNull('time_entries.ended_at')
+            // Query bindings carry no timezone, so compare in UTC.
+            ->when($range, fn (Builder $query, array $range) => $query->whereBetween('time_entries.started_at', [$range[0]->utc(), $range[1]->utc()]))
             ->get(['time_entries.started_at', 'time_entries.seconds', 'tasks.color']);
 
         foreach ($entries as $entry) {

@@ -3,9 +3,17 @@
  * input, so they can run inside Inertia's optimistic callbacks, which may be
  * replayed when overlapping requests settle.
  */
-import type { Column, DoneGroup, SubTask, Task } from '@/types/board';
+import type { Column, DoneGroup, Palette, SubTask, Task } from '@/types/board';
 
 type Location = { column: Column; index: number; task: Task };
+
+/** The user's name for a colour, or else the colour: "Blue". */
+export function projectName(palette: Palette, color: string): string {
+    return (
+        palette[color]?.project ??
+        color.charAt(0).toUpperCase() + color.slice(1)
+    );
+}
 
 export function findTask(board: Column[], taskId: number): Location | null {
     for (const column of board) {

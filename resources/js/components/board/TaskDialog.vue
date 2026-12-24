@@ -123,7 +123,6 @@ const actionLabelClass =
                     <TimerPanel
                         v-if="timer.active"
                         :timer="timer"
-                        :board="board"
                         :palette="palette"
                         :open-task-id="task.id"
                     />

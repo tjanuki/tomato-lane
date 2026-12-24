@@ -55,6 +55,8 @@ export type Countdown = {
     finished: boolean;
     /** At 00:00 the digits blink: one second on, one second off. */
     hidden: boolean;
+    /** From 0 to 1; a stopwatch has no end and stays at 0. */
+    progress: number;
 };
 
 export function countdown(
@@ -67,13 +69,19 @@ export function countdown(
             text: formatClock(mode === 'stopwatch' ? 0 : WORK_SECONDS),
             finished: false,
             hidden: false,
+            progress: 0,
         };
     }
 
     const elapsed = secondsSince(session.startedAt, now);
 
     if (session.plannedSeconds === null) {
-        return { text: formatClock(elapsed), finished: false, hidden: false };
+        return {
+            text: formatClock(elapsed),
+            finished: false,
+            hidden: false,
+            progress: 0,
+        };
     }
 
     const left = session.plannedSeconds - elapsed;
@@ -82,6 +90,7 @@ export function countdown(
         text: formatClock(Math.max(0, left)),
         finished: left <= 0,
         hidden: left <= 0 && Math.abs(left) % 2 === 1,
+        progress: Math.min(1, elapsed / session.plannedSeconds),
     };
 }
 

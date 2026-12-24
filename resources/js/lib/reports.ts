@@ -17,11 +17,21 @@ export function formatDate(
 }
 
 /** 5400 -> "1.5" */
-export function formatHours(seconds: number): string {
+export function formatHours(seconds: number, digits = 1): string {
     // Round the size and not the number, so that 0.25 and -0.25 look alike.
-    const hours = (Math.round(Math.abs(seconds) / 360) / 10).toFixed(1);
+    const scale = 10 ** digits;
+    const hours = (
+        Math.round((Math.abs(seconds) * scale) / 3600) / scale
+    ).toFixed(digits);
 
-    return seconds < 0 && hours !== '0.0' ? `-${hours}` : hours;
+    return seconds < 0 && Number(hours) !== 0 ? `-${hours}` : hours;
+}
+
+/** Spent compared with planned: "+1.5" is over the plan. */
+export function formatDifference(planned: number, spent: number): string {
+    const hours = formatHours(spent - planned);
+
+    return Number(hours) > 0 ? `+${hours}` : hours;
 }
 
 /** YYYY-MM, some months later or earlier. */
@@ -33,6 +43,13 @@ export function shiftMonth(month: string, by: number): string {
 
 export function monthLabel(month: string): string {
     return formatDate(`${month}-01`, { month: 'long', year: 'numeric' });
+}
+
+/** The first and last day of a month, YYYY-MM. */
+export function monthRange(month: string): { from: string; to: string } {
+    const [year, index] = month.split('-').map(Number);
+
+    return { from: `${month}-01`, to: toDate(Date.UTC(year, index, 0)) };
 }
 
 export type ReportWeek = {

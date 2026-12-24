@@ -1,17 +1,12 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
-import { ChevronLeft, ChevronRight } from '@lucide/vue';
+import { Link } from '@inertiajs/vue3';
+import { ChartColumn } from '@lucide/vue';
 import { computed, ref } from 'vue';
-import { toast } from 'vue-sonner';
 import ColumnChart from '@/components/reports/ColumnChart.vue';
+import HoursTable from '@/components/reports/HoursTable.vue';
+import PomodoroStatsDialog from '@/components/reports/PomodoroStatsDialog.vue';
 import { Button } from '@/components/ui/button';
-import {
-    formatDate,
-    formatHours,
-    monthLabel,
-    shiftMonth,
-    weeksOf,
-} from '@/lib/reports';
+import { formatDate, formatHours, monthLabel, weeksOf } from '@/lib/reports';
 import { board, dashboard } from '@/routes';
 import estimates from '@/routes/estimates';
 import type { ReportDay, ReportMonth, ReportPeriod } from '@/types/reports';
@@ -24,11 +19,10 @@ defineOptions({
 
 const props = defineProps<{
     today: string;
-    /** The month of the plan, YYYY-MM. */
-    month: string;
     hasDefaultProjects: boolean;
     periods: ReportPeriod[];
     week: ReportDay[];
+    /** The full weeks that this month touches. */
     days: ReportDay[];
     months: ReportMonth[];
 }>();
@@ -39,7 +33,12 @@ const periodNames = {
     month: 'this month',
 };
 
-const weekColumns = computed(() =>
+const hours = (row: { planned: number | null; spent: number }) => [
+    (row.planned ?? 0) / 3600,
+    row.spent / 3600,
+];
+
+const dayColumns = computed(() =>
     props.week.map((day) => ({
         key: day.date,
         label: formatDate(day.date, { weekday: 'short' }),
@@ -48,9 +47,66 @@ const weekColumns = computed(() =>
             month: 'long',
             day: 'numeric',
         }),
-        values: [(day.planned ?? 0) / 3600, day.spent / 3600],
+        values: hours(day),
     })),
 );
+const dayRows = computed(() =>
+    props.week.map((day) => ({
+        ...day,
+        key: day.date,
+        label: formatDate(day.date, {
+            weekday: 'short',
+            month: 'short',
+            day: 'numeric',
+        }),
+        current: day.date === props.today,
+    })),
+);
+
+const weeks = computed(() =>
+    weeksOf(props.days).map((week) => {
+        const [from, to] = [week.days[0].date, week.days[6].date];
+        const short = (date: string) =>
+            formatDate(date, { month: 'short', day: 'numeric' });
+
+        return {
+            key: from,
+            label: `${short(from)} – ${short(to)}`,
+            start: short(from),
+            planned: week.planned,
+            spent: week.spent,
+            current: from <= props.today && props.today <= to,
+        };
+    }),
+);
+const weekColumns = computed(() =>
+    weeks.value.map((week) => ({
+        key: week.key,
+        label: week.start,
+        tip: week.label,
+        values: hours(week),
+    })),
+);
+
+const monthRows = computed(() =>
+    props.months.map((row) => ({
+        ...row,
+        key: row.month,
+        label: monthLabel(row.month),
+        current: props.today.startsWith(row.month),
+    })),
+);
+
+/** How the time on default projects is divided, for the bar in each tile. */
+const ratio = (period: ReportPeriod) =>
+    period.projects
+        .filter((project) => project.isDefault && project.seconds > 0)
+        .map((project) => ({
+            ...project,
+            percent: (project.seconds / period.spent) * 100,
+        }));
+
+const showingStats = ref(false);
 
 // Project split
 const splitKey = ref<ReportPeriod['key']>('month');
@@ -67,54 +123,10 @@ const split = computed(() => {
     }));
 });
 
-// Plan
-const weeks = computed(() => weeksOf(props.days));
-const weekdays = computed(() =>
-    props.days
-        .slice(0, 7)
-        .map((day) => formatDate(day.date, { weekday: 'short' })),
-);
-
-function plan(day: ReportDay, event: Event) {
-    const input = event.target as HTMLInputElement;
-    const old = day.planned === null ? '' : String(day.planned / 3600);
-
-    if (input.value === old && input.validity.valid) {
-        return;
-    }
-
-    if (!input.validity.valid) {
-        input.value = old;
-        toast.error('Enter hours from 0 to 24 in steps of 0.5.');
-
-        return;
-    }
-
-    router.visit(estimates.update(), {
-        data: {
-            date: day.date,
-            hours: input.value === '' ? null : Number(input.value),
-        },
-        only: ['periods', 'week', 'days', 'months'],
-        preserveScroll: true,
-        preserveState: true,
-        showProgress: false,
-        onError: (errors) => {
-            input.value = old;
-            toast.error(Object.values(errors)[0]);
-        },
-        onNetworkError: () => {
-            input.value = old;
-            toast.error('Could not reach the server.');
-        },
-    });
-}
-
-const difference = (planned: number, spent: number) => {
-    const hours = formatHours(spent - planned);
-
-    return Number(hours) > 0 ? `+${hours}` : hours;
-};
+const series = [
+    { name: 'Planned', color: 'var(--viz-plan)' },
+    { name: 'Spent', color: 'var(--viz-actual)' },
+];
 
 const cardClass = 'rounded-xl border border-border bg-card p-4';
 const segmentClass =
@@ -122,7 +134,19 @@ const segmentClass =
 </script>
 
 <template>
-    <Head title="Dashboard" />
+    <Teleport defer to="#page-actions">
+        <Button
+            variant="ghost"
+            size="icon"
+            class="size-8 text-muted-foreground"
+            title="Pomodoro statistics"
+            aria-label="Pomodoro statistics"
+            @click="showingStats = true"
+        >
+            <ChartColumn />
+        </Button>
+    </Teleport>
+    <PomodoroStatsDialog v-model:open="showingStats" />
 
     <div class="flex w-full max-w-6xl flex-1 flex-col gap-4 p-4">
         <p
@@ -159,21 +183,60 @@ const segmentClass =
                     {{ formatHours(period.spent) }} of
                     {{ formatHours(period.planned) }} planned hours
                 </p>
+                <template v-if="ratio(period).length > 0">
+                    <div
+                        class="mt-3 flex h-1.5 gap-0.5 overflow-hidden rounded"
+                        aria-hidden="true"
+                    >
+                        <div
+                            v-for="project in ratio(period)"
+                            :key="project.color"
+                            :style="{
+                                width: `${project.percent}%`,
+                                backgroundColor: project.color,
+                            }"
+                        />
+                    </div>
+                    <p class="mt-1.5 flex flex-wrap gap-x-3 text-xs">
+                        <span
+                            v-for="project in ratio(period)"
+                            :key="project.color"
+                        >
+                            {{ project.name }}
+                            {{ Math.round(project.percent) }}%
+                        </span>
+                    </p>
+                </template>
             </div>
         </section>
 
-        <div class="grid gap-4 lg:grid-cols-2">
+        <div class="grid items-start gap-4 lg:grid-cols-2">
             <section :class="cardClass">
                 <h2 class="mb-3 font-medium">This week, in hours</h2>
                 <ColumnChart
-                    :columns="weekColumns"
-                    :series="[
-                        { name: 'Planned', color: 'var(--viz-plan)' },
-                        { name: 'Spent', color: 'var(--viz-actual)' },
-                    ]"
+                    :columns="dayColumns"
+                    :series="series"
                     label="Planned and spent hours this week"
                     :format="(hours) => `${hours.toFixed(1)}h`"
                 />
+            </section>
+            <section :class="cardClass">
+                <h2 class="mb-2 font-medium">This week by day</h2>
+                <HoursTable heading="Day" :rows="dayRows" />
+            </section>
+
+            <section :class="cardClass">
+                <h2 class="mb-3 font-medium">This month, in hours</h2>
+                <ColumnChart
+                    :columns="weekColumns"
+                    :series="series"
+                    label="Planned and spent hours in the weeks of this month"
+                    :format="(hours) => `${hours.toFixed(1)}h`"
+                />
+            </section>
+            <section :class="cardClass">
+                <h2 class="mb-2 font-medium">This month by week</h2>
+                <HoursTable heading="Week" :rows="weeks" />
             </section>
 
             <section :class="cardClass">
@@ -238,174 +301,13 @@ const segmentClass =
                     </li>
                 </ul>
             </section>
+
+            <section v-if="months.length > 0" :class="cardClass">
+                <h2 class="mb-2 font-medium">All months</h2>
+                <div class="max-h-96 overflow-y-auto">
+                    <HoursTable heading="Month" :rows="monthRows" />
+                </div>
+            </section>
         </div>
-
-        <section :class="cardClass">
-            <div class="mb-3 flex items-center gap-1">
-                <h2 class="mr-auto font-medium">
-                    Plan for {{ monthLabel(month) }}
-                </h2>
-                <Button
-                    v-for="[by, label, icon] in [
-                        [-1, 'Previous month', ChevronLeft],
-                        [1, 'Next month', ChevronRight],
-                    ] as const"
-                    :key="by"
-                    variant="ghost"
-                    size="icon"
-                    as-child
-                >
-                    <Link
-                        :href="
-                            dashboard({
-                                query: { month: shiftMonth(month, by) },
-                            })
-                        "
-                        :only="['month', 'days']"
-                        preserve-scroll
-                        preserve-state
-                        :aria-label="label"
-                        :title="label"
-                    >
-                        <component :is="icon" />
-                    </Link>
-                </Button>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="w-full min-w-[720px] text-sm">
-                    <thead>
-                        <tr class="text-left text-xs text-muted-foreground">
-                            <th
-                                v-for="weekday in weekdays"
-                                :key="weekday"
-                                scope="col"
-                                class="px-1 pb-1 font-normal"
-                            >
-                                {{ weekday }}
-                            </th>
-                            <th
-                                v-for="name in ['Planned', 'Spent', 'Diff']"
-                                :key="name"
-                                scope="col"
-                                class="px-2 pb-1 text-right font-normal"
-                            >
-                                {{ name }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="week in weeks" :key="week.days[0].date">
-                            <td
-                                v-for="day in week.days"
-                                :key="day.date"
-                                class="p-1"
-                            >
-                                <div
-                                    class="rounded-md border border-border p-1.5"
-                                    :class="{
-                                        'opacity-55':
-                                            !day.date.startsWith(month),
-                                        'border-primary': day.date === today,
-                                    }"
-                                >
-                                    <div
-                                        class="flex items-center justify-between gap-1"
-                                    >
-                                        <span
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            {{ Number(day.date.slice(8)) }}
-                                        </span>
-                                        <input
-                                            :key="day.planned ?? 'none'"
-                                            type="number"
-                                            min="0"
-                                            max="24"
-                                            step="0.5"
-                                            placeholder="–"
-                                            :value="
-                                                day.planned === null
-                                                    ? ''
-                                                    : day.planned / 3600
-                                            "
-                                            :aria-label="`Planned hours on ${day.date}`"
-                                            class="h-7 w-12 [appearance:textfield] rounded bg-transparent px-1 text-right font-medium outline-none hover:bg-muted focus:bg-muted focus:ring-2 focus:ring-ring/50 [&::-webkit-inner-spin-button]:appearance-none"
-                                            @blur="plan(day, $event)"
-                                            @keydown.enter="
-                                                (
-                                                    $event.target as HTMLInputElement
-                                                ).blur()
-                                            "
-                                        />
-                                    </div>
-                                    <p
-                                        class="h-4 text-right text-xs text-muted-foreground tabular-nums"
-                                    >
-                                        <template v-if="day.spent > 0">
-                                            {{ formatHours(day.spent) }} spent
-                                        </template>
-                                    </p>
-                                </div>
-                            </td>
-                            <td class="px-2 text-right tabular-nums">
-                                {{ formatHours(week.planned) }}
-                            </td>
-                            <td class="px-2 text-right tabular-nums">
-                                {{ formatHours(week.spent) }}
-                            </td>
-                            <td class="px-2 text-right tabular-nums">
-                                {{ difference(week.planned, week.spent) }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
-
-        <section v-if="months.length > 0" :class="cardClass">
-            <h2 class="mb-2 font-medium">Months, in hours</h2>
-            <div class="max-h-96 overflow-y-auto">
-                <table class="w-full text-sm">
-                    <thead class="sticky top-0 bg-card">
-                        <tr class="text-xs text-muted-foreground">
-                            <th scope="col" class="py-1 text-left font-normal">
-                                Month
-                            </th>
-                            <th
-                                v-for="name in ['Planned', 'Spent', 'Diff']"
-                                :key="name"
-                                scope="col"
-                                class="py-1 text-right font-normal"
-                            >
-                                {{ name }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="row in months"
-                            :key="row.month"
-                            class="border-t border-border"
-                        >
-                            <th
-                                scope="row"
-                                class="py-1.5 text-left font-normal"
-                            >
-                                {{ monthLabel(row.month) }}
-                            </th>
-                            <td class="text-right tabular-nums">
-                                {{ formatHours(row.planned) }}
-                            </td>
-                            <td class="text-right tabular-nums">
-                                {{ formatHours(row.spent) }}
-                            </td>
-                            <td class="text-right tabular-nums">
-                                {{ difference(row.planned, row.spent) }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
     </div>
 </template>

@@ -85,7 +85,7 @@ function onEscape(event: KeyboardEvent) {
         :maxlength="maxlength"
         :aria-label="label"
         :placeholder="placeholder"
-        class="-mx-1.5 -my-0.5 block field-sizing-content w-[calc(100%+12px)] resize-none rounded bg-white/70 px-1.5 py-0.5 ring-1 ring-black/25 outline-none focus:ring-2"
+        class="-mx-1.5 -my-0.5 block field-sizing-content w-[calc(100%+12px)] resize-none rounded bg-white/70 px-1.5 py-0.5 text-neutral-800 ring-1 ring-black/25 outline-none focus:ring-2"
         :class="{ 'min-h-20': multiline }"
         @blur="save"
         @keydown.enter="onEnter"

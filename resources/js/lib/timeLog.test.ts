@@ -3,8 +3,10 @@ import {
     addMinutes,
     formatTime,
     groupLog,
+    groupTaskDays,
     minutesBetween,
     parseTime,
+    sortTaskDays,
 } from '@/lib/timeLog';
 import type { LogEntry } from '@/types/timer';
 
@@ -115,6 +117,42 @@ describe('groupLog', () => {
         expect(day.items[0].entries.map((e) => e.taskName)).toEqual([
             'Task 1',
             'Task 2',
+        ]);
+    });
+});
+
+describe('groupTaskDays', () => {
+    const rows = groupTaskDays([
+        entry(1, { taskId: 7, date: '2026-12-21' }),
+        entry(2, { taskId: 7, seconds: 600 }),
+        entry(3, { taskId: 8, taskName: 'Task 2', seconds: 2100 }),
+        entry(4, { taskId: 7, seconds: 300 }),
+    ]);
+
+    it('adds up each card on each day, also when names are the same', () => {
+        expect(
+            rows.map(({ date, taskId, seconds }) => [date, taskId, seconds]),
+        ).toEqual([
+            ['2026-12-21', 7, 1500],
+            ['2026-12-22', 7, 900],
+            ['2026-12-22', 8, 2100],
+        ]);
+        expect(rows[1].entries.map(({ id }) => id)).toEqual([2, 4]);
+    });
+
+    it('sorts either way and keeps the order within a day', () => {
+        const order = (...sort: Parameters<typeof sortTaskDays>) =>
+            sortTaskDays(...sort).map(({ key }) => key);
+
+        expect(order(rows, { by: 'date', descending: true })).toEqual([
+            '2026-12-22|7',
+            '2026-12-22|8',
+            '2026-12-21|7',
+        ]);
+        expect(order(rows, { by: 'seconds', descending: false })).toEqual([
+            '2026-12-22|7',
+            '2026-12-21|7',
+            '2026-12-22|8',
         ]);
     });
 });

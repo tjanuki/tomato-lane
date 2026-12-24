@@ -9,6 +9,8 @@ export type EntryDraft = {
     /** The entry being corrected; null to add one. */
     entry: (TimeEntry & { taskName?: string }) | null;
     taskId: number | null;
+    /** Names a card that is no longer on the board. */
+    taskName?: string;
     /** The day to add to; today when null. */
     date: string | null;
 };
@@ -17,7 +19,7 @@ export type TimeLogState = ReturnType<typeof provideTimeLog>;
 
 const key: InjectionKey<TimeLogState> = Symbol('time log');
 
-/** The board's log dialogs, which open from many places. */
+/** The log dialogs, which open from many places. The layout has them. */
 export function provideTimeLog() {
     const state = {
         logOpen: ref(false),
@@ -29,13 +31,18 @@ export function provideTimeLog() {
         openLog() {
             state.logOpen.value = true;
         },
-        add(taskId: number | null = null, date: string | null = null) {
-            state.draft.value = { entry: null, taskId, date };
+        add(
+            taskId: number | null = null,
+            date: string | null = null,
+            taskName?: string,
+        ) {
+            state.draft.value = { entry: null, taskId, date, taskName };
         },
         edit(entry: TimeEntry & { taskName?: string }) {
             state.draft.value = {
                 entry,
                 taskId: entry.taskId,
+                taskName: entry.taskName,
                 date: entry.date,
             };
         },

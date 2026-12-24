@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { LayoutGrid, SquareKanban } from '@lucide/vue';
+import {
+    CalendarCheck,
+    LayoutGrid,
+    ListChecks,
+    SquareKanban,
+} from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavMain from '@/components/NavMain.vue';
 import NavUser from '@/components/NavUser.vue';
@@ -14,6 +19,8 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { board, dashboard } from '@/routes';
+import estimates from '@/routes/estimates';
+import tasks from '@/routes/tasks';
 import type { NavItem } from '@/types';
 
 const mainNavItems: NavItem[] = [
@@ -26,6 +33,16 @@ const mainNavItems: NavItem[] = [
         title: 'Dashboard',
         href: dashboard(),
         icon: LayoutGrid,
+    },
+    {
+        title: 'Estimates',
+        href: estimates.index(),
+        icon: CalendarCheck,
+    },
+    {
+        title: 'Tasks',
+        href: tasks.index(),
+        icon: ListChecks,
     },
 ];
 </script>

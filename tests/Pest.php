@@ -2,7 +2,9 @@
 
 use App\Board\DefaultBoard;
 use App\Models\Column;
+use App\Models\Task;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -71,4 +73,14 @@ function userWithBoard(): User
 function boardColumn(User $user, string $name): Column
 {
     return $user->columns()->where('name', $name)->firstOrFail();
+}
+
+/** Finished time on a card, from a moment on the Vancouver clock. */
+function spend(Task $task, string $startedAt, float $hours): void
+{
+    $task->user->timeEntries()->create([
+        'task_id' => $task->id,
+        'started_at' => $start = CarbonImmutable::parse($startedAt, 'America/Vancouver')->utc(),
+        'ended_at' => $start->addSeconds((int) ($hours * 3600)),
+    ]);
 }

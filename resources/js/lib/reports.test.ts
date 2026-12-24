@@ -3,7 +3,9 @@ import {
     axisTicks,
     bucketDays,
     bucketsCsv,
+    formatDifference,
     formatHours,
+    monthRange,
     shiftMonth,
     weeksOf,
 } from '@/lib/reports';
@@ -15,6 +17,29 @@ describe('formatHours', () => {
         expect(formatHours(-60)).toBe('0.0');
         expect(formatHours(900)).toBe('0.3');
         expect(formatHours(-900)).toBe('-0.3');
+    });
+
+    it('takes more digits', () => {
+        expect(formatHours(3492, 2)).toBe('0.97');
+        expect(formatHours(-10, 2)).toBe('0.00');
+    });
+});
+
+describe('formatDifference', () => {
+    it('marks what is over the plan', () => {
+        expect(formatDifference(3600, 9000)).toBe('+1.5');
+        expect(formatDifference(9000, 3600)).toBe('-1.5');
+        expect(formatDifference(3600, 3660)).toBe('0.0');
+    });
+});
+
+describe('monthRange', () => {
+    it('knows the last day', () => {
+        expect(monthRange('2028-02')).toEqual({
+            from: '2028-02-01',
+            to: '2028-02-29',
+        });
+        expect(monthRange('2026-12').to).toBe('2026-12-31');
     });
 });
 

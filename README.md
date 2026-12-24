@@ -33,6 +33,16 @@ production (`UTF8`, `C.UTF-8`):
 The local credentials (`tomato_lane` / `tomato_lane`) exist only inside the
 container, which listens on loopback only.
 
+For something to look at, fill the test account with a year and a half of cards,
+tracked time and planned hours. This replaces everything in that account:
+
+```bash
+php artisan db:seed --class=DemoSeeder   # test@example.com / password
+```
+
+Its last entries are from just before you seed, so seed again for a fresh
+history. Other accounts are left alone.
+
 To start over with an empty database:
 
 ```bash
@@ -53,7 +63,7 @@ marked as default are the ones the dashboard holds against the planned hours,
 and the ones "Projects: Default only" leaves in the timer log's CSV, which the
 weekly report reads.
 
-Plan a month from the command line, then correct single days on the dashboard:
+Plan a month from the command line, then correct single days under Estimates:
 
 ```bash
 php artisan app:initialize-estimation 2027-01 --weekly=30,32,32,18,0 --mon=6 --wed=4
@@ -63,6 +73,13 @@ php artisan app:initialize-estimation 2027-01 --weekly=30,32,32,18,0 --mon=6 --w
 with an option of their own come first, the other weekdays share the rest, and
 Saturday gets the remainder. Days that are already planned never change. Weeks
 without a maximum get `ESTIMATION_BASE_SECONDS` (6 hours) per weekday.
+
+## CSV exports
+
+The Tasks page exports either the default projects, which is what the weekly
+report reads, or the rows it shows. Both have the same columns and a total, and
+round each row to a tenth of an hour before adding up, so the total can differ a
+little from the one on the page.
 
 ## Importing from kanbanflow-dashboard
 

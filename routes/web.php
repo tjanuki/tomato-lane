@@ -11,6 +11,7 @@ use App\Http\Controllers\Board\TaskController;
 use App\Http\Controllers\Reports\DashboardController;
 use App\Http\Controllers\Reports\EstimateController;
 use App\Http\Controllers\Reports\PomodoroStatsController;
+use App\Http\Controllers\Reports\TaskListController;
 use App\Http\Controllers\Timer\TimeEntryController;
 use App\Http\Controllers\Timer\TimerController;
 use Illuminate\Support\Facades\Route;
@@ -20,11 +21,13 @@ Route::inertia('/', 'Welcome', ['canRegister' => Features::enabled(Features::reg
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+    Route::get('estimates', [EstimateController::class, 'index'])->name('estimates.index');
     Route::put('estimates', [EstimateController::class, 'update'])->name('estimates.update');
     Route::get('pomodoro-stats', PomodoroStatsController::class)->name('pomodoro-stats');
 
     Route::get('board', [BoardController::class, 'show'])->name('board');
 
+    Route::get('tasks', TaskListController::class)->name('tasks.index');
     Route::post('tasks', [TaskController::class, 'store'])->name('tasks.store');
     Route::patch('tasks/{task}', [TaskController::class, 'update'])->name('tasks.update');
     Route::delete('tasks/{task}', [TaskController::class, 'destroy'])->name('tasks.destroy');

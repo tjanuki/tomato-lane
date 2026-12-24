@@ -2,7 +2,11 @@
 
 namespace App\Http\Middleware;
 
+use App\Board\CardChoices;
+use App\Board\Palette;
+use App\Timer\Timer;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -35,12 +39,19 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $user = $request->user();
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
-                'user' => $request->user(),
+                'user' => $user,
             ],
+            // The timer is in the header of every page.
+            'timer' => fn () => $user ? app(Timer::class)->snapshot($user) : null,
+            'palette' => fn () => $user ? Palette::of($user->projects()->get()) : null,
+            // Asked for when the form to add time opens on a page without the board.
+            'cards' => Inertia::optional(fn () => $user ? CardChoices::of($user) : []),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

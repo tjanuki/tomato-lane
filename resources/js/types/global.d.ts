@@ -1,5 +1,7 @@
 import type { Directive } from 'vue';
 import type { Auth } from '@/types/auth';
+import type { CardChoices, Palette } from '@/types/board';
+import type { TimerSnapshot } from '@/types/timer';
 
 // Extend ImportMeta interface for Vite...
 declare module 'vite/client' {
@@ -20,6 +22,11 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             sidebarOpen: boolean;
+            /** These two are null for guests. */
+            timer: TimerSnapshot | null;
+            palette: Palette | null;
+            /** Only after asking for it. */
+            cards?: CardChoices;
             [key: string]: unknown;
         };
     }

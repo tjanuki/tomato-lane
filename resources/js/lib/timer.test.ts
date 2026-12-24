@@ -44,6 +44,7 @@ function idle(): TimerProps {
             lastTaskId: null,
             utcOffset: -420,
             today: { seconds: 0, pomodoros: 3, entries: [] },
+            tasks: [],
         },
     };
 }
@@ -68,6 +69,14 @@ describe('countdown', () => {
         expect(countdown(session, at(0)).text).toBe('25:00');
         expect(countdown(session, at(43)).text).toBe('24:17');
         expect(countdown(session, at(1499)).finished).toBe(false);
+    });
+
+    it('knows how far along it is, and stops at the end', () => {
+        const progress = [0, 375, 1500, 9999].map(
+            (second) => countdown(session, at(second)).progress,
+        );
+
+        expect(progress).toEqual([0, 0.25, 1, 1]);
     });
 
     it('stays at 00:00 and blinks every other second', () => {
@@ -148,6 +157,7 @@ describe('timer updates', () => {
             text: '100:00',
             finished: false,
             hidden: false,
+            progress: 0,
         });
 
         const { today } = stopTimer(running, at(6000)).timer;

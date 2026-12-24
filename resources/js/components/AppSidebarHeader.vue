@@ -25,5 +25,6 @@ withDefaults(
         </div>
         <!-- Pages teleport their toolbar buttons here. -->
         <div id="page-actions" class="ml-auto flex items-center gap-1" />
+        <slot />
     </header>
 </template>

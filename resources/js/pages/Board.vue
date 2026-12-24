@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onBeforeUpdate, onMounted, ref } from 'vue';
+import {
+    computed,
+    onBeforeUnmount,
+    onBeforeUpdate,
+    onMounted,
+    ref,
+    watchEffect,
+} from 'vue';
 import { router } from '@inertiajs/vue3';
 import { ChartColumn, Columns3Cog, Palette } from '@lucide/vue';
 import BoardColumn from '@/components/board/BoardColumn.vue';
@@ -8,8 +15,6 @@ import ProjectsDialog from '@/components/board/ProjectsDialog.vue';
 import type { TaskCommand } from '@/components/board/TaskCard.vue';
 import TaskDialog from '@/components/board/TaskDialog.vue';
 import PomodoroStatsDialog from '@/components/reports/PomodoroStatsDialog.vue';
-import TimeLogDialogs from '@/components/timer/TimeLogDialogs.vue';
-import TimerPill from '@/components/timer/TimerPill.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -22,7 +27,6 @@ import {
 import { useBoardActions } from '@/composables/useBoardActions';
 import { useOpenCard } from '@/composables/useOpenCard';
 import { settleDrop } from '@/composables/useTaskSortable';
-import { provideTimeLog } from '@/composables/useTimeLog';
 import { useTimer } from '@/composables/useTimer';
 import { findTask } from '@/lib/board';
 import { board as boardRoute } from '@/routes';
@@ -36,8 +40,7 @@ defineOptions({
 
 const props = defineProps<BoardPageProps>();
 const actions = useBoardActions();
-const timer = useTimer(props);
-provideTimeLog();
+const timer = useTimer();
 
 onBeforeUpdate(settleDrop);
 
@@ -57,6 +60,10 @@ const selected = computed(() =>
         ? null
         : findTask(props.board, selectedTaskId.value),
 );
+
+// The timer moves from the header to the side of the card.
+watchEffect(() => (timer.cardOpen = selected.value !== null));
+onBeforeUnmount(() => (timer.cardOpen = false));
 
 const editingProjects = ref(false);
 const editingColumns = ref(false);
@@ -134,14 +141,13 @@ function confirmDelete() {
             <component :is="item.icon" />
         </Button>
     </Teleport>
-    <TimerPill
-        :timer="timer"
-        :board="board"
-        :palette="palette"
-        :card-open="selected !== null"
-    />
 
-    <div class="flex flex-1 items-start gap-3 overflow-x-auto p-4">
+    <!-- The column headers stay in place: the cards scroll below them, column by
+         column, and only sideways does the board move as a whole. -->
+    <div
+        data-fill-window
+        class="flex min-h-0 flex-1 overflow-x-auto overflow-y-hidden md:rounded-b-xl"
+    >
         <BoardColumn
             v-for="(column, index) in board"
             :key="column.id"
@@ -165,6 +171,10 @@ function confirmDelete() {
             @toggle-sub-task="actions.setSubTaskFinished"
             @command="onCommand"
         />
+        <!-- Carries the header strip on to the edge of the window. -->
+        <div class="flex-1" aria-hidden="true">
+            <div class="h-10 border-b border-border bg-muted" />
+        </div>
     </div>
 
     <TaskDialog
@@ -181,13 +191,6 @@ function confirmDelete() {
         @delete-sub-task="actions.deleteSubTask"
         @edit-projects="editingProjects = true"
         @delete="(task) => (pendingDelete = task)"
-    />
-
-    <TimeLogDialogs
-        :timer="timer"
-        :board="board"
-        :palette="palette"
-        :utc-offset="props.timer.utcOffset"
     />
 
     <ProjectsDialog

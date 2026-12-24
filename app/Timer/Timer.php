@@ -139,9 +139,9 @@ class Timer
     }
 
     /**
-     * What the board needs to draw the timer.
+     * What a page needs to draw the timer.
      *
-     * @return array{session: array{id: int, kind: string, startedAt: string, plannedSeconds: int|null, taskId: int|null, taskStartedAt: string|null}|null, nextBreakSeconds: int, lastTaskId: int|null, utcOffset: int, today: array{seconds: int, pomodoros: int, entries: list<array{id: int, taskId: int, date: string, from: string, to: string|null}>}}
+     * @return array{session: array{id: int, kind: string, startedAt: string, plannedSeconds: int|null, taskId: int|null, taskStartedAt: string|null}|null, nextBreakSeconds: int, lastTaskId: int|null, utcOffset: int, today: array{seconds: int, pomodoros: int, entries: list<array{id: int, taskId: int, date: string, from: string, to: string|null}>}, tasks: list<array{id: int, name: string, color: string}>}
      */
     public function snapshot(User $user): array
     {
@@ -150,6 +150,8 @@ class Timer
         [$from, $until] = $this->today();
 
         $entries = $user->timeEntries()->where('started_at', '>=', $from)->where('started_at', '<', $until);
+        $latest = $entries->clone()->latest('started_at')->latest('id')->limit(2)->get();
+        $lastTaskId = $user->timeEntries()->latest('started_at')->latest('id')->first()?->task_id;
 
         return [
             'session' => $session ? [
@@ -161,7 +163,7 @@ class Timer
                 'taskStartedAt' => $entry?->started_at->toIso8601ZuluString(),
             ] : null,
             'nextBreakSeconds' => $this->nextBreakSeconds($user),
-            'lastTaskId' => $user->timeEntries()->latest('started_at')->latest('id')->first()?->task_id,
+            'lastTaskId' => $lastTaskId,
             'utcOffset' => CarbonImmutable::now(config()->string('app.user_timezone'))->utcOffset(),
             'today' => [
                 'seconds' => (int) $entries->clone()->sum('seconds'),
@@ -171,13 +173,18 @@ class Timer
                         ->where('started_at', '>=', $from)
                         ->where('started_at', '<', $until))
                     ->count(),
-                'entries' => array_values($entries->clone()->latest('started_at')->latest('id')->limit(2)->get()
-                    ->map(fn (TimeEntry $entry) => [
-                        'id' => $entry->id,
-                        'taskId' => $entry->task_id,
-                        ...$entry->wallClock(),
-                    ])->all()),
+                'entries' => array_values($latest->map(fn (TimeEntry $entry) => [
+                    'id' => $entry->id,
+                    'taskId' => $entry->task_id,
+                    ...$entry->wallClock(),
+                ])->all()),
             ],
+            // The cards named above, for pages that do not have the board.
+            'tasks' => array_values($user->tasks()
+                ->whereKey([...$latest->pluck('task_id')->all(), $entry?->task_id, $lastTaskId])
+                ->get(['id', 'name', 'color'])
+                ->map(fn (Task $task) => ['id' => $task->id, 'name' => $task->name, 'color' => $task->color->value])
+                ->all()),
         ];
     }
 

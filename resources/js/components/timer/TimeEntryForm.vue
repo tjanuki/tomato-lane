@@ -7,20 +7,20 @@ import { DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { EntryDraft } from '@/composables/useTimeLog';
+import { TIME_PROPS } from '@/composables/useTimer';
 import {
     addMinutes,
     formatTime,
     minutesBetween,
     parseTime,
 } from '@/lib/timeLog';
-import { findTask } from '@/lib/board';
 import { formatDuration, wallClock, WORK_SECONDS } from '@/lib/timer';
 import timeEntries from '@/routes/time-entries';
-import type { Column } from '@/types/board';
+import type { CardChoices } from '@/types/board';
 
 const props = defineProps<{
     draft: EntryDraft;
-    board: Column[];
+    board: CardChoices;
     utcOffset: number;
 }>();
 
@@ -29,8 +29,14 @@ const emit = defineEmits<{ close: []; saved: [] }>();
 const now = wallClock(Date.now(), props.utcOffset);
 const { entry } = props.draft;
 // An old card may no longer be on the board.
-const missingTask =
-    entry && !findTask(props.board, entry.taskId) ? entry : null;
+const missingTask = computed(() => {
+    const { taskId, taskName } = props.draft;
+    const listed = props.board.some((column) =>
+        column.tasks.some((task) => task.id === taskId),
+    );
+
+    return taskId === null || listed ? null : { taskId, taskName };
+});
 const workMinutes = WORK_SECONDS / 60;
 
 // A new entry starts out as the 25 minutes that just passed.
@@ -94,7 +100,7 @@ function submit() {
         from: parseTime(from.value) ?? from.value,
         to: parseTime(to.value) ?? to.value,
     })).submit(entry ? timeEntries.update(entry.id) : timeEntries.store(), {
-        only: ['board', 'timer'],
+        only: TIME_PROPS,
         preserveScroll: true,
         preserveState: true,
         onSuccess: () => emit('saved'),

@@ -9,7 +9,6 @@ use App\Models\Project;
 use App\Models\SubTask;
 use App\Models\Task;
 use App\Models\User;
-use App\Timer\Timer;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -22,7 +21,7 @@ class BoardController extends Controller
     /** Cards completed longer ago stay off the board until asked for. */
     private const DONE_DAYS = 30;
 
-    public function show(Request $request, Timer $timer): Response
+    public function show(Request $request): Response
     {
         /** @var User $user */
         $user = $request->user();
@@ -30,7 +29,7 @@ class BoardController extends Controller
         // Only cards in Done have a completion time.
         $doneSince = $request->query('done') === 'all'
             ? null
-            : CarbonImmutable::now(config()->string('app.user_timezone'))->startOfDay()->subDays(self::DONE_DAYS)->utc();
+            : self::doneSince();
 
         $columns = $user->columns()->with([
             'tasks' => fn (Relation $tasks) => $tasks
@@ -41,16 +40,9 @@ class BoardController extends Controller
             'tasks.subTasks',
         ])->get();
         $projects = $user->projects()->orderBy('name')->get();
-        $names = $projects->mapWithKeys(fn (Project $project) => [$project->color->value => $project->name]);
 
         return Inertia::render('Board', [
             'board' => $columns->map(fn (Column $column) => $this->column($column))->values(),
-            'palette' => collect(TaskColor::cases())->mapWithKeys(fn (TaskColor $color) => [
-                $color->value => [
-                    ...$color->tint(),
-                    'project' => $names->get($color->value),
-                ],
-            ]),
             'projects' => $projects->map(fn (Project $project) => [
                 'id' => $project->id,
                 'name' => $project->name,
@@ -60,7 +52,6 @@ class BoardController extends Controller
             'olderDone' => $doneSince ? $user->tasks()->where('completed_at', '<', $doneSince)->count() : 0,
             'defaultColor' => self::defaultColor($user)->value,
             'timezone' => config('app.user_timezone'),
-            'timer' => fn () => $timer->snapshot($user),
         ]);
     }
 
@@ -96,6 +87,12 @@ class BoardController extends Controller
                 'finished' => $subTask->finished,
             ])->all()),
         ];
+    }
+
+    /** Cards completed before this are off the board. In UTC, like query bindings. */
+    public static function doneSince(): CarbonImmutable
+    {
+        return CarbonImmutable::now(config()->string('app.user_timezone'))->startOfDay()->subDays(self::DONE_DAYS)->utc();
     }
 
     /** The colour of the user's first project by name, or white. */

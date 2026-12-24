@@ -100,7 +100,7 @@ const itemClass =
                         v-if="
                             task.secondsSpent >= 60 || runningMinutes !== null
                         "
-                        class="flex items-center gap-1"
+                        class="flex items-center gap-1 whitespace-nowrap"
                         title="Time spent"
                     >
                         <Clock class="size-3.5" />

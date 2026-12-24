@@ -4,6 +4,7 @@ namespace App\Http\Requests\Timer;
 
 use App\Enums\EntryType;
 use App\Enums\LogPeriod;
+use App\Enums\TaskColor;
 use App\Timer\LogFilter;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -26,6 +27,7 @@ class TimeLogRequest extends FormRequest
             'type' => ['nullable', Rule::enum(EntryType::class)],
             'task_id' => ['nullable', 'integer'],
             'projects' => ['nullable', Rule::in(['default'])],
+            'color' => ['nullable', Rule::enum(TaskColor::class)],
         ];
     }
 
@@ -37,6 +39,7 @@ class TimeLogRequest extends FormRequest
             type: $this->enum('type', EntryType::class),
             taskId: $this->filled('task_id') ? $this->integer('task_id') : null,
             defaultProjects: $this->input('projects') === 'default',
+            color: $this->enum('color', TaskColor::class),
         );
     }
 

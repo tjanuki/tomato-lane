@@ -1,5 +1,7 @@
 export type TimerMode = 'pomodoro' | 'stopwatch';
 
+export type TimerTask = { id: number; name: string; color: string };
+
 export type TimerSession = {
     /** Negative while an optimistic start is waiting for the server. */
     id: number;
@@ -53,6 +55,8 @@ export type TimeLogFilters = {
     to?: string;
     /** Only projects that count toward the weekly report. */
     projects?: 'default';
+    /** Only cards of this colour. */
+    color?: string;
     type?: LogEntry['type'];
     task_id?: number;
 };
@@ -70,4 +74,6 @@ export type TimerSnapshot = {
         /** The latest two, newest first. */
         entries: TimeEntry[];
     };
+    /** The cards that the ids above are about. */
+    tasks: TimerTask[];
 };

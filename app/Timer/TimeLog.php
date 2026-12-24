@@ -3,6 +3,7 @@
 namespace App\Timer;
 
 use App\Enums\EntryType;
+use App\Enums\TaskColor;
 use App\Models\Task;
 use App\Models\TimeEntry;
 use App\Models\User;
@@ -133,6 +134,7 @@ class TimeLog
             ->when($filter->taskId, fn (Builder $query, int $taskId) => $query->where('task_id', $taskId))
             ->when($filter->defaultProjects, fn (Builder $query) => $query->whereHas('task', fn (Builder $task) => $task
                 ->whereIn('color', $user->projects()->where('is_default', true)->select('color'))))
+            ->when($filter->color, fn (Builder $query, TaskColor $color) => $query->whereRelation('task', 'color', $color->value))
             ->when($filter->type, fn (Builder $query, EntryType $type) => $type === EntryType::Manual
                 ? $query->whereNull('timer_session_id')
                 : $query->whereRelation('session', 'kind', $type->value))

@@ -70,6 +70,62 @@ export function groupLog(entries: LogEntry[], today: string): LogDay[] {
     return [...days.values()].sort((a, b) => b.date.localeCompare(a.date));
 }
 
+/** The time spent on one card on one day. */
+export type TaskDay = {
+    key: string;
+    date: string;
+    taskId: number;
+    name: string;
+    color: string;
+    seconds: number;
+    entries: LogEntry[];
+};
+
+/** One row for each day and card, in the order of their first entry. */
+export function groupTaskDays(entries: LogEntry[]): TaskDay[] {
+    const rows = new Map<string, TaskDay>();
+
+    for (const entry of entries) {
+        const key = `${entry.date}|${entry.taskId}`;
+        const row = rows.get(key);
+
+        if (row) {
+            row.seconds += entry.seconds;
+            row.entries.push(entry);
+        } else {
+            rows.set(key, {
+                key,
+                date: entry.date,
+                taskId: entry.taskId,
+                name: entry.taskName,
+                color: entry.color,
+                seconds: entry.seconds,
+                entries: [entry],
+            });
+        }
+    }
+
+    return [...rows.values()];
+}
+
+export type TaskDaySort = { by: 'date' | 'seconds'; descending: boolean };
+
+/** Rows that compare equal keep their order, also when descending. */
+export function sortTaskDays(
+    rows: TaskDay[],
+    { by, descending }: TaskDaySort,
+): TaskDay[] {
+    const direction = descending ? -1 : 1;
+
+    return [...rows].sort(
+        (a, b) =>
+            direction *
+            (by === 'date'
+                ? a.date.localeCompare(b.date)
+                : a.seconds - b.seconds),
+    );
+}
+
 /** "13:05" -> "1:05 PM" */
 export function formatTime(time: string): string {
     const [hour, minute] = time.split(':');

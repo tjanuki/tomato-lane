@@ -1,12 +1,15 @@
-import { router } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import {
     computed,
+    inject,
     onBeforeUnmount,
     onMounted,
+    provide,
     reactive,
     ref,
     watch,
 } from 'vue';
+import type { InjectionKey } from 'vue';
 import { toast } from 'vue-sonner';
 import { findTask } from '@/lib/board';
 import { chime, unlockChime } from '@/lib/chime';
@@ -23,18 +26,56 @@ import {
 } from '@/lib/timer';
 import type { TimerProps } from '@/lib/timer';
 import timerRoutes from '@/routes/timer';
-import type { TimerMode } from '@/types/timer';
+import type { Column } from '@/types/board';
+import type { TimerMode, TimerSnapshot, TimerTask } from '@/types/timer';
 
 const MODE_KEY = 'timer-mode';
 
-export type TimerState = ReturnType<typeof useTimer>;
+export type TimerState = ReturnType<typeof provideTimer>;
+
+const key: InjectionKey<TimerState> = Symbol('timer');
 
 /**
- * The one clock behind the panel, the toolbar pill and the tab title. The
+ * Every page prop that shows time. A page has only some of these; the server
+ * skips the others.
+ */
+export const TIME_PROPS = [
+    'timer',
+    'board',
+    'entries',
+    'periods',
+    'week',
+    'days',
+    'months',
+];
+
+/** For the moment of logging out, when the props are gone but the layout is not. */
+const NOTHING: TimerSnapshot = {
+    session: null,
+    nextBreakSeconds: 0,
+    lastTaskId: null,
+    utcOffset: 0,
+    today: { seconds: 0, pomodoros: 0, entries: [] },
+    tasks: [],
+};
+
+/** Only the board page has one. */
+type PageProps = { board?: Column[]; timer: TimerSnapshot | null };
+
+/**
+ * The one clock behind the panel, the pill in the header and the tab title. It
+ * belongs to the layout, so it runs on when the page changes. The
  * countdown is worked out from the start time on every tick, so it is right
  * again as soon as a sleeping laptop wakes up.
  */
-export function useTimer(props: Readonly<TimerProps>) {
+export function provideTimer() {
+    const page = usePage<PageProps>();
+    const snapshot = computed(() => page.props.timer ?? NOTHING);
+    const findTimerTask = (id: number): TimerTask | null =>
+        findTask(page.props.board ?? [], id)?.task ??
+        snapshot.value.tasks.find((task) => task.id === id) ??
+        null;
+
     const now = ref(Date.now());
     let ticker: ReturnType<typeof setInterval> | undefined;
 
@@ -67,7 +108,7 @@ export function useTimer(props: Readonly<TimerProps>) {
         document.removeEventListener('pointerdown', unlockChime);
     });
 
-    const session = computed(() => props.timer.session);
+    const session = computed(() => snapshot.value.session);
     const working = computed(
         () => session.value !== null && session.value.kind !== 'break',
     );
@@ -107,12 +148,10 @@ export function useTimer(props: Readonly<TimerProps>) {
             return session.value!.taskId;
         }
 
-        return picked.value ? picked.value.taskId : props.timer.lastTaskId;
+        return picked.value ? picked.value.taskId : snapshot.value.lastTaskId;
     });
     const task = computed(() =>
-        taskId.value === null
-            ? null
-            : (findTask(props.board, taskId.value)?.task ?? null),
+        taskId.value === null ? null : findTimerTask(taskId.value),
     );
 
     const finished = computed(() => clock.value.finished);
@@ -124,7 +163,14 @@ export function useTimer(props: Readonly<TimerProps>) {
         update: (current: TimerProps) => TimerProps,
     ) => {
         tick();
-        optimisticVisit<TimerProps>(route, data, ['board', 'timer'], update);
+        optimisticVisit<PageProps>(route, data, TIME_PROPS, (current) => {
+            const { board, timer } = update({
+                board: current.board ?? [],
+                timer: current.timer ?? NOTHING,
+            });
+
+            return current.board ? { board, timer } : { timer };
+        });
     };
 
     const endBreak = () => {
@@ -136,7 +182,11 @@ export function useTimer(props: Readonly<TimerProps>) {
         }
     };
 
-    return reactive({
+    /** A card is open on the board, with the panel docked beside it. */
+    const cardOpen = ref(false);
+
+    const state = reactive({
+        cardOpen,
         /** Whether the timer shows: running, or kept open after it ran. */
         active,
         mode,
@@ -145,15 +195,15 @@ export function useTimer(props: Readonly<TimerProps>) {
         finished,
         text: computed(() => clock.value.text),
         hidden: computed(() => clock.value.hidden),
-        /** "24:17 Board", or "-------- Board" while the digits blink off. */
-        title: computed(() => {
+        progress: computed(() => clock.value.progress),
+        /** For the tab title: "24:17 ", or "-------- " while the digits blink off. */
+        titlePrefix: computed(() => {
             const time = clock.value.hidden ? '--------' : clock.value.text;
 
-            return session.value || kept.value === 'switched'
-                ? `${time} Board`
-                : 'Board';
+            return session.value || kept.value === 'switched' ? `${time} ` : '';
         }),
         task,
+        findTask: findTimerTask,
         /** Whole minutes of the running segment, not yet part of the total. */
         runningMinutes: computed(() =>
             session.value?.taskStartedAt
@@ -162,7 +212,8 @@ export function useTimer(props: Readonly<TimerProps>) {
                   )
                 : 0,
         ),
-        today: computed(() => props.timer.today),
+        today: computed(() => snapshot.value.today),
+        utcOffset: computed(() => snapshot.value.utcOffset),
 
         start(id: number, kind: TimerMode = mode.value) {
             setMode(kind);
@@ -233,4 +284,17 @@ export function useTimer(props: Readonly<TimerProps>) {
             }
         },
     });
+    provide(key, state);
+
+    return state;
+}
+
+export function useTimer(): TimerState {
+    const state = inject(key);
+
+    if (!state) {
+        throw new Error('useTimer() needs provideTimer() in a parent.');
+    }
+
+    return state;
 }

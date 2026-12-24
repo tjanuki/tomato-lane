@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { router, usePage } from '@inertiajs/vue3';
+import { computed, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import TimeEntryForm from '@/components/timer/TimeEntryForm.vue';
-import TimerLogDialog from '@/components/timer/TimerLogDialog.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -13,20 +12,29 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import type { TimerState } from '@/composables/useTimer';
+import { useFrontKey } from '@/composables/useFrontKey';
 import { useTimeLog } from '@/composables/useTimeLog';
+import { TIME_PROPS } from '@/composables/useTimer';
 import { formatTime } from '@/lib/timeLog';
 import timeEntries from '@/routes/time-entries';
-import type { Column, Palette } from '@/types/board';
+import type { CardChoices } from '@/types/board';
 
-defineProps<{
-    timer: TimerState;
-    board: Column[];
-    palette: Palette;
-    utcOffset: number;
-}>();
+/** Adds, corrects and deletes time. Opened through useTimeLog(). */
+defineProps<{ utcOffset: number }>();
 
 const { draft, deleting, version } = useTimeLog();
+const formKey = useFrontKey(() => draft.value !== null);
+const deleteKey = useFrontKey(() => deleting.value !== null);
+
+// The board has its cards at hand; other pages load a list when it is needed.
+const page = usePage<{ board?: CardChoices }>();
+const cards = computed(() => page.props.board ?? page.props.cards ?? []);
+
+watch(draft, (opened) => {
+    if (opened && !page.props.board && !page.props.cards) {
+        router.reload({ only: ['cards'], showProgress: false });
+    }
+});
 
 function saved() {
     draft.value = null;
@@ -48,7 +56,7 @@ const deletingText = computed(() => {
 function confirmDelete() {
     if (deleting.value) {
         router.visit(timeEntries.destroy(deleting.value.id), {
-            only: ['board', 'timer'],
+            only: TIME_PROPS,
             preserveScroll: true,
             preserveState: true,
             onSuccess: () => version.value++,
@@ -63,9 +71,8 @@ function confirmDelete() {
 </script>
 
 <template>
-    <TimerLogDialog :timer="timer" :palette="palette" :utc-offset="utcOffset" />
-
     <Dialog
+        :key="`form-${formKey}`"
         :open="draft !== null"
         @update:open="(open: boolean) => !open && (draft = null)"
     >
@@ -78,7 +85,7 @@ function confirmDelete() {
             <TimeEntryForm
                 v-if="draft"
                 :draft="draft"
-                :board="board"
+                :board="cards"
                 :utc-offset="utcOffset"
                 @close="draft = null"
                 @saved="saved"
@@ -87,6 +94,7 @@ function confirmDelete() {
     </Dialog>
 
     <Dialog
+        :key="`delete-${deleteKey}`"
         :open="deleting !== null"
         @update:open="(open: boolean) => !open && (deleting = null)"
     >

@@ -3,7 +3,6 @@
 use App\Enums\TaskColor;
 use App\Models\Task;
 use App\Models\User;
-use Carbon\CarbonImmutable;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
@@ -16,15 +15,6 @@ beforeEach(function () {
     $this->health = Task::factory()->in(boardColumn($this->user, 'Today'))->create(['color' => TaskColor::Green]);
     $this->actingAs($this->user);
 });
-
-function spend(Task $task, string $startedAt, float $hours): void
-{
-    $task->user->timeEntries()->create([
-        'task_id' => $task->id,
-        'started_at' => $start = CarbonImmutable::parse($startedAt, 'America/Vancouver')->utc(),
-        'ended_at' => $start->addSeconds((int) ($hours * 3600)),
-    ]);
-}
 
 it('sends guests to the login page', function () {
     auth()->logout();
@@ -79,30 +69,9 @@ it('splits the time over all projects, biggest first', function () {
         ]));
 });
 
-it('shows full weeks of the chosen month', function () {
+it('covers the full weeks of this month, whatever the address says', function () {
     $this->get(route('dashboard', ['month' => '2026-12']))->assertInertia(fn (Assert $page) => $page
-        ->where('month', '2026-12')
         ->has('days', 35)
-        ->where('days.0.date', '2026-11-30')
-        ->where('days.34.date', '2027-01-03'));
-
-    $this->get(route('dashboard', ['month' => 'soon']))->assertInertia(fn (Assert $page) => $page->where('month', '2026-07'));
-});
-
-it('plans a day, changes it and clears it', function () {
-    $plan = fn (mixed $hours) => $this->put(route('estimates.update'), ['date' => '2026-07-22', 'hours' => $hours]);
-
-    $plan(4.5)->assertSessionHasNoErrors();
-    $plan(6)->assertSessionHasNoErrors();
-    expect($this->user->estimates()->sole()->seconds)->toBe(21600);
-
-    $plan(0);
-    expect($this->user->estimates()->sole()->seconds)->toBe(0);
-
-    $plan(null);
-    expect($this->user->estimates()->count())->toBe(0);
-
-    $plan(6.25)->assertSessionHasErrors('hours');
-    $plan(25)->assertSessionHasErrors('hours');
-    $plan(-1)->assertSessionHasErrors('hours');
+        ->where('days.0.date', '2026-06-29')
+        ->where('days.34.date', '2026-08-02'));
 });

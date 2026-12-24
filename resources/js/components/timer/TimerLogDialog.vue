@@ -11,6 +11,7 @@ import {
 import { useLocalStorage } from '@vueuse/core';
 import { computed, ref, watch } from 'vue';
 import TimerLogDays from '@/components/timer/TimerLogDays.vue';
+import { useFrontKey } from '@/composables/useFrontKey';
 import type { TimerState } from '@/composables/useTimer';
 import { useTimeLog } from '@/composables/useTimeLog';
 import { wallClock } from '@/lib/timer';
@@ -26,6 +27,7 @@ const props = defineProps<{
 }>();
 
 const { logOpen } = useTimeLog();
+const frontKey = useFrontKey(() => logOpen.value);
 
 const periods: Record<LogPeriod, string> = {
     today: 'Today',
@@ -75,7 +77,7 @@ const selectClass =
 </script>
 
 <template>
-    <DialogRoot v-model:open="logOpen">
+    <DialogRoot :key="frontKey" v-model:open="logOpen">
         <DialogPortal>
             <DialogOverlay class="fixed inset-0 z-50 bg-black/40" />
             <!-- Closes on click, not on pointerdown: by then the card behind it
