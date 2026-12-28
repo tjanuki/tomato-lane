@@ -10,6 +10,7 @@ use App\Http\Controllers\Board\SubTaskController;
 use App\Http\Controllers\Board\TaskController;
 use App\Http\Controllers\Reports\DashboardController;
 use App\Http\Controllers\Reports\EstimateController;
+use App\Http\Controllers\Reports\MonthPlanController;
 use App\Http\Controllers\Reports\PomodoroStatsController;
 use App\Http\Controllers\Reports\TaskListController;
 use App\Http\Controllers\Timer\TimeEntryController;
@@ -23,6 +24,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::get('estimates', [EstimateController::class, 'index'])->name('estimates.index');
     Route::put('estimates', [EstimateController::class, 'update'])->name('estimates.update');
+    Route::get('estimates/plan', [MonthPlanController::class, 'show'])->name('estimates.plan.show');
+    Route::post('estimates/plan', [MonthPlanController::class, 'store'])->name('estimates.plan.store');
     Route::get('pomodoro-stats', PomodoroStatsController::class)->name('pomodoro-stats');
 
     Route::get('board', [BoardController::class, 'show'])->name('board');

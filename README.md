@@ -63,7 +63,8 @@ marked as default are the ones the dashboard holds against the planned hours,
 and the ones "Projects: Default only" leaves in the timer log's CSV, which the
 weekly report reads.
 
-Plan a month from the command line, then correct single days under Estimates:
+Plan a month with "Plan month" under Estimates, then correct single days there.
+The dialog shows the result before it saves. The command line does the same:
 
 ```bash
 php artisan app:initialize-estimation 2027-01 --weekly=30,32,32,18,0 --mon=6 --wed=4
@@ -71,8 +72,9 @@ php artisan app:initialize-estimation 2027-01 --weekly=30,32,32,18,0 --mon=6 --w
 
 `--weekly` is the maximum for each Monday to Sunday week the month touches. Days
 with an option of their own come first, the other weekdays share the rest, and
-Saturday gets the remainder. Days that are already planned never change. Weeks
-without a maximum get `ESTIMATION_BASE_SECONDS` (6 hours) per weekday.
+Saturday gets the remainder. Days that are already planned never change; only
+the dialog can replace them, when asked to. Weeks without a maximum get
+`ESTIMATION_BASE_SECONDS` (6 hours) per weekday.
 
 ## CSV exports
 

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
 import { ChevronLeft, ChevronRight } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { toast } from 'vue-sonner';
+import PlanMonthDialog from '@/components/reports/PlanMonthDialog.vue';
 import { Button } from '@/components/ui/button';
 import {
     formatDate,
@@ -29,6 +30,8 @@ const props = defineProps<{
     /** The full weeks that the month touches. */
     days: ReportDay[];
 }>();
+
+const planning = ref(false);
 
 const weeks = computed(() => weeksOf(props.days));
 const weekdays = computed(() =>
@@ -90,6 +93,14 @@ function plan(day: ReportDay, event: Event) {
                 <h2 class="mr-auto font-medium">
                     {{ monthLabel(month) }}, in hours
                 </h2>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    class="mr-1"
+                    @click="planning = true"
+                >
+                    Plan month
+                </Button>
                 <Button
                     v-for="[by, label, icon] in [
                         [-1, 'Previous month', ChevronLeft],
@@ -228,5 +239,7 @@ function plan(day: ReportDay, event: Event) {
                 </table>
             </div>
         </section>
+
+        <PlanMonthDialog v-model:open="planning" :month="month" />
     </div>
 </template>

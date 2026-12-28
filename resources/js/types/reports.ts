@@ -7,6 +7,14 @@ export type ReportDay = {
     spent: number;
 };
 
+/** A day in the preview of a month's plan. Seconds; null is not planned. */
+export type PlannedDay = {
+    date: string;
+    planned: number | null;
+    /** As it is stored now. */
+    before: number | null;
+};
+
 export type ReportPeriod = {
     key: 'today' | 'week' | 'month';
     planned: number;
