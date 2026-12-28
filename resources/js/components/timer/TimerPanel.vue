@@ -148,6 +148,8 @@ const iconButtonClass =
                     timer.text.length > 5
                         ? 'text-[40px] tracking-[-1px]'
                         : 'text-[52px] tracking-[-1.5px]',
+                    // Faded, to tell a break from work on any card colour.
+                    { 'opacity-60': timer.resting },
                     { invisible: timer.hidden },
                 ]"
                 role="timer"

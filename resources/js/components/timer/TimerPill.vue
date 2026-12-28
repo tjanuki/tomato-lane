@@ -77,7 +77,12 @@ watch(
                     class="mx-[3.5px] size-[13px] rounded-[2px]"
                     :class="timer.finished ? 'bg-[#37752b]' : 'bg-[#c92a18]'"
                 />
-                <span :class="{ invisible: timer.hidden }">
+                <span
+                    :class="{
+                        invisible: timer.hidden,
+                        'opacity-60': timer.resting,
+                    }"
+                >
                     {{ timer.text }}
                 </span>
             </template>
