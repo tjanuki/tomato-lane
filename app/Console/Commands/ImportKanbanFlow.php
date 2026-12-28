@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\TaskColor;
 use App\Import\KanbanFlowImport;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -14,6 +15,7 @@ class ImportKanbanFlow extends Command
         {email : Whose board to import into}
         {--timezone= : The timezone the old app wrote its times in. Defaults to APP_USER_TIMEZONE}
         {--until= : When the old app switched to APP_USER_TIMEZONE, with an offset (e.g. "2026-11-30 19:59+00")}
+        {--color=* : An old color to import as one of this app\'s, as old:new (e.g. custom1:brown)}
         {--replace : Delete the board\'s cards, time, projects and planned days first}
         {--dry-run : Show what would be imported without saving it}';
 
@@ -37,6 +39,21 @@ class ImportKanbanFlow extends Command
             return self::FAILURE;
         }
 
+        $colors = [];
+
+        foreach ((array) $this->option('color') as $pair) {
+            [$old, $new] = array_pad(explode(':', strtolower((string) $pair), 2), 2, '');
+            $color = TaskColor::tryFrom($new);
+
+            if ($old === '' || ! $color) {
+                $this->error("--color takes old:new with one of this app's colors, not \"{$pair}\".");
+
+                return self::FAILURE;
+            }
+
+            $colors[$old] = $color;
+        }
+
         $cards = $user->tasks()->count();
         $entries = $user->timeEntries()->count();
 
@@ -57,6 +74,7 @@ class ImportKanbanFlow extends Command
             $user,
             $timezone,
             $this->option('until') ? CarbonImmutable::parse($this->option('until')) : null,
+            $colors,
         );
 
         DB::beginTransaction();

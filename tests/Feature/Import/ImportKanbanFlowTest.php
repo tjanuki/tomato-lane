@@ -187,6 +187,25 @@ it('imports projects and planned days', function () {
         ->and($this->user->estimates()->sole()->seconds)->toBe(7200);
 });
 
+it('imports a color this app does not have as the one it is given', function () {
+    $this->old->table('projects')->insert([
+        ['name' => 'Client', 'color' => 'custom1', 'is_default' => true],
+        ['name' => 'Had brown', 'color' => 'brown', 'is_default' => false],
+        ['name' => 'Kept', 'color' => 'red', 'is_default' => false],
+    ]);
+    $this->old->table('tasks')->insert([['name' => 'A', 'color' => 'Custom1'], ['name' => 'B', 'color' => 'custom2']]);
+
+    ($this->import)(['--color' => ['custom1:brown']])
+        ->expectsOutputToContain('Project "Had brown" skipped: brown is "custom1" now.')
+        ->expectsOutputToContain('Card "B" is white now')
+        ->assertSuccessful();
+
+    expect($this->user->projects()->orderBy('name')->get()->map(fn ($project) => [$project->name, $project->color, $project->is_default])->all())
+        ->toBe([['Client', TaskColor::Brown, true], ['Kept', TaskColor::Red, false]])
+        ->and(Task::query()->orderBy('name')->get()->map(fn (Task $task) => $task->color)->all())
+        ->toBe([TaskColor::Brown, TaskColor::White]);
+});
+
 it('saves nothing on a dry run', function () {
     $this->old->table('tasks')->insert(['name' => 'A', 'total_seconds_spent' => 60]);
 
@@ -209,7 +228,9 @@ it('only replaces a board that is in use when told to', function () {
     expect(Task::query()->pluck('name')->all())->toBe(['New']);
 });
 
-it('refuses unknown users and timezones', function () {
+it('refuses unknown users, timezones and colors', function () {
     $this->artisan('app:import-kanbanflow', ['email' => 'nobody@example.com'])->assertFailed();
     ($this->import)(['--timezone' => 'Mars/Olympus'])->assertFailed();
+    ($this->import)(['--color' => ['custom1:teal']])->expectsOutputToContain('--color takes old:new')->assertFailed();
+    ($this->import)(['--color' => ['brown']])->assertFailed();
 });

@@ -55,12 +55,14 @@ class KanbanFlowImport
      *
      * @param  string  $timezone  The timezone they were written in.
      * @param  CarbonImmutable|null  $until  When the old app moved on to the user's current timezone, if it did.
+     * @param  array<string, TaskColor>  $colors  Old colours this app does not have, by the one they become.
      */
     public function __construct(
         private readonly Connection $source,
         private readonly User $user,
         private readonly string $timezone,
         private readonly ?CarbonImmutable $until = null,
+        private readonly array $colors = [],
     ) {
         $this->userTimezone = config()->string('app.user_timezone');
     }
@@ -96,6 +98,13 @@ class KanbanFlowImport
 
             if ($color === null) {
                 $this->warnings[] = "Project \"{$row->name}\" skipped: unknown color \"{$row->color}\".";
+
+                continue;
+            }
+
+            // A color can only name one project, and the old color was given it.
+            if (! $this->isRenamed($row->color) && in_array($color, $this->colors, true)) {
+                $this->warnings[] = "Project \"{$row->name}\" skipped: {$color->value} is \"".array_search($color, $this->colors, true).'" now.';
 
                 continue;
             }
@@ -333,7 +342,14 @@ class KanbanFlowImport
 
     private function color(?string $color): ?TaskColor
     {
-        return TaskColor::tryFrom(strtolower((string) $color));
+        $color = strtolower((string) $color);
+
+        return $this->colors[$color] ?? TaskColor::tryFrom($color);
+    }
+
+    private function isRenamed(?string $color): bool
+    {
+        return isset($this->colors[strtolower((string) $color)]);
     }
 
     /** The card's date on the user's calendar. */

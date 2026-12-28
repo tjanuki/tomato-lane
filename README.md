@@ -100,6 +100,9 @@ php artisan app:import-kanbanflow you@example.com --dry-run
   on the same day.
 - The old app stored times without a timezone. `--timezone` says which one it
   was, and `--until` when it changed to `APP_USER_TIMEZONE`.
+- A card in a color this app does not have becomes white, and a project in
+  such a color is left out. `--color=custom1:brown` imports the color as one of
+  this app's instead; a project that already had that color is then left out.
 - A board that is in use is refused. `--replace` deletes its cards, time,
   projects and planned days first, after a question.
 
@@ -136,7 +139,8 @@ First-time setup on the server, as the user that deploys:
     ```bash
     php artisan app:create-user you@example.com
     php artisan app:import-kanbanflow you@example.com \
-        --timezone=America/Toronto --until="2026-11-30 19:59+00" --dry-run
+        --timezone=America/Toronto --until="2026-11-30 19:59+00" \
+        --color=custom1:brown --color=custom2:green --dry-run
     ```
 
     `config:cache` ignores later changes to `.env`: run `php artisan optimize`
