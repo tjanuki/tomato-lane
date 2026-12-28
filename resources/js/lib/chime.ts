@@ -6,8 +6,12 @@ export function unlockChime() {
     void audio.resume();
 }
 
+export function canChime(): boolean {
+    return audio?.state === 'running';
+}
+
 export function chime() {
-    if (audio?.state !== 'running') {
+    if (!canChime()) {
         return;
     }
 

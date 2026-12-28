@@ -11,8 +11,11 @@ import {
 } from 'vue';
 import type { InjectionKey } from 'vue';
 import { toast } from 'vue-sonner';
+import { createAlarm } from '@/lib/alarm';
+import type { Alarm } from '@/lib/alarm';
 import { findTask } from '@/lib/board';
-import { chime, unlockChime } from '@/lib/chime';
+import { canChime, chime, unlockChime } from '@/lib/chime';
+import { askForNotices, finishedNotice, showNotice } from '@/lib/notices';
 import { optimisticVisit, tempId } from '@/lib/optimisticVisit';
 import {
     countdown,
@@ -78,6 +81,7 @@ export function provideTimer() {
 
     const now = ref(Date.now());
     let ticker: ReturnType<typeof setInterval> | undefined;
+    let alarm: Alarm | undefined;
 
     const tick = () => {
         const time = Date.now();
@@ -99,16 +103,35 @@ export function provideTimer() {
         }
 
         ticker = setInterval(tick, 200);
+        // The ticker is slow in a background tab; the end has to be on time.
+        alarm = createAlarm(tick);
+        watch(
+            () => [session.value?.startedAt, session.value?.plannedSeconds],
+            () => alarm?.set(untilEnd()),
+            { immediate: true },
+        );
         window.addEventListener('focus', refresh);
         document.addEventListener('pointerdown', unlockChime, { once: true });
     });
     onBeforeUnmount(() => {
         clearInterval(ticker);
+        alarm?.destroy();
         window.removeEventListener('focus', refresh);
         document.removeEventListener('pointerdown', unlockChime);
     });
 
     const session = computed(() => snapshot.value.session);
+    /** Milliseconds until 00:00, or null when there is no such moment ahead. */
+    const untilEnd = () => {
+        if (!session.value || session.value.plannedSeconds === null) {
+            return null;
+        }
+
+        const { startedAt, plannedSeconds } = session.value;
+        const left = Date.parse(startedAt) + plannedSeconds * 1000 - Date.now();
+
+        return left > 0 ? left : null;
+    };
     const working = computed(
         () => session.value !== null && session.value.kind !== 'break',
     );
@@ -156,6 +179,42 @@ export function provideTimer() {
 
     const finished = computed(() => clock.value.finished);
     watch(finished, (isFinished) => isFinished && chime());
+
+    const notify = (id: number) => {
+        const current = session.value;
+
+        if (current?.id === id && finished.value) {
+            showNotice(finishedNotice(current.kind, task.value?.name), {
+                tag: `timer-${id}`,
+                silent: canChime(),
+            });
+        }
+    };
+    watch(
+        [
+            () => session.value?.id,
+            () => session.value?.plannedSeconds,
+            finished,
+        ],
+        ([id, planned, isFinished], [oldId, oldPlanned]) => {
+            // Only when the clock ran out here, and not when this tab hears of
+            // it later or the mode changes to one that is already over.
+            if (
+                isFinished &&
+                id !== undefined &&
+                id === oldId &&
+                planned === oldPlanned
+            ) {
+                // Another tab may have ended it in the meantime.
+                router.reload({
+                    only: ['timer'],
+                    showProgress: false,
+                    onSuccess: () => notify(id),
+                    onNetworkError: () => notify(id),
+                });
+            }
+        },
+    );
 
     const visit = (
         route: Parameters<typeof optimisticVisit>[0],
@@ -216,6 +275,7 @@ export function provideTimer() {
         utcOffset: computed(() => snapshot.value.utcOffset),
 
         start(id: number, kind: TimerMode = mode.value) {
+            askForNotices();
             setMode(kind);
             // Read once: replaying the update later must not restart the clock.
             const time = Date.now();
@@ -243,6 +303,7 @@ export function provideTimer() {
             );
         },
         takeBreak() {
+            askForNotices();
             const time = Date.now();
             const temp = tempId();
             visit(timerRoutes.takeBreak(), {}, (current) =>

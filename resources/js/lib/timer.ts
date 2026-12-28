@@ -53,7 +53,7 @@ export function formatDuration(seconds: number): string {
 export type Countdown = {
     text: string;
     finished: boolean;
-    /** At 00:00 the digits blink: one second on, one second off. */
+    /** At 00:00 a pomodoro blinks: one second on, one off. A break does not. */
     hidden: boolean;
     /** From 0 to 1; a stopwatch has no end and stays at 0. */
     progress: number;
@@ -89,7 +89,8 @@ export function countdown(
     return {
         text: formatClock(Math.max(0, left)),
         finished: left <= 0,
-        hidden: left <= 0 && Math.abs(left) % 2 === 1,
+        hidden:
+            session.kind !== 'break' && left <= 0 && Math.abs(left) % 2 === 1,
         progress: Math.min(1, elapsed / session.plannedSeconds),
     };
 }

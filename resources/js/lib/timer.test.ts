@@ -88,6 +88,20 @@ describe('countdown', () => {
         expect(countdown(session, at(1500)).finished).toBe(true);
         expect(hidden).toEqual([false, true, false, true]);
     });
+
+    it('does not blink after a break', () => {
+        const rest = { ...session!, kind: 'break' as const };
+        const ended = [1500, 1501, 1502].map((second) =>
+            countdown(rest, at(second)),
+        );
+
+        expect(ended.map(({ finished }) => finished)).toEqual([
+            true,
+            true,
+            true,
+        ]);
+        expect(ended.some(({ hidden }) => hidden)).toBe(false);
+    });
 });
 
 describe('timer updates', () => {

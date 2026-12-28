@@ -56,6 +56,13 @@ PHP, Laravel and Postgres all run in UTC, and timestamps are stored as
 for calendar boundaries the user sees, such as which cards the Done column
 groups under "Today".
 
+## Notifications
+
+The browser shows a notification when a pomodoro or a break reaches 00:00, as
+long as a tab with the app is open. It asks for permission on the first Start or
+"Take break". Browsers only allow this over HTTPS or on `localhost`, so not on
+<http://tomato-lane.test>.
+
 ## Projects and planned hours
 
 A project is a name for a card colour ("Edit projects" on the board). Projects
