@@ -119,8 +119,8 @@ First-time setup on the server, as the user that deploys:
     REGISTRATION_ENABLED=false
     LOG_LEVEL=warning
     SESSION_SECURE_COOKIE=true
-    DB_DATABASE=kanbanflow
-    DB_USERNAME=kanbanflow
+    DB_DATABASE=tomatolane
+    DB_USERNAME=tomatolane
     DB_PASSWORD=...
     ```
 
