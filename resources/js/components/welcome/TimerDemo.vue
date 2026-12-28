@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Clock, Play } from '@lucide/vue';
 import { computed, onBeforeUnmount, ref } from 'vue';
-import { formatClock, WORK_SECONDS } from '@/lib/timer';
+import TomatoMark from '@/components/timer/TomatoMark.vue';
+import { formatClock, formatDuration, WORK_SECONDS } from '@/lib/timer';
 
 /**
  * A board to try without an account. It looks like the real one, but the clock
@@ -21,6 +22,7 @@ type Card = {
 const work = { project: 'Work', bg: '#bfe3fb', dot: '#3b9fd6' };
 const learning = { project: 'Learning', bg: '#ddd6fe', dot: '#8b5cf6' };
 const home = { project: 'Home', bg: '#bbe8c8', dot: '#22c55e' };
+const NO_CARD = { bg: '#e5e7eb', dot: '#9ca3af' };
 
 const ideas: Card[] = [
     { id: 1, name: 'Plan the spring trip', ...home, minutes: 0 },
@@ -40,6 +42,16 @@ const done = ref<Card[]>([...start.done]);
 const selectedId = ref<number | null>(3);
 const selected = computed(
     () => today.value.find((card) => card.id === selectedId.value) ?? null,
+);
+
+/** Like the real timer, white when there is no card. */
+const tint = computed(() => selected.value ?? NO_CARD);
+/** Every card's time is in whole pomodoros of 25 minutes. */
+const minutes = computed(() =>
+    [...today.value, ...done.value].reduce(
+        (sum, card) => sum + card.minutes,
+        0,
+    ),
 );
 
 const elapsed = ref(0);
@@ -97,7 +109,7 @@ const lanes = computed(() => [
 
 const isTimed = (card: Card) => running.value && card.id === selectedId.value;
 const buttonClass =
-    'flex h-[45px] w-[105px] items-center gap-2 rounded-sm text-xl font-bold';
+    'flex h-11 w-[88px] shrink-0 items-center justify-center gap-[7px] rounded-md font-bold';
 </script>
 
 <template>
@@ -105,60 +117,89 @@ const buttonClass =
         aria-label="Try the timer"
         class="flex flex-col gap-4 rounded-xl bg-background p-4 text-foreground shadow-xl md:flex-row md:items-start"
     >
-        <div
-            class="timer-font shrink-0 rounded bg-[#3e3e3e] p-[15px] text-white md:w-[260px]"
-        >
-            <p class="text-lg/6 font-bold">Pomodoro</p>
-            <p class="mt-3 text-xs/4 font-bold text-white/80">
-                Time until break
-            </p>
-            <div class="flex items-center justify-between">
-                <p class="timer-digits" role="timer" data-test="demo-digits">
-                    {{ text }}
-                </p>
-                <button
-                    v-if="running && finished"
-                    type="button"
-                    class="justify-center bg-[#3f8432] text-base/[19px] hover:bg-[#4a9a3b]"
-                    :class="buttonClass"
-                    @click="finish"
-                >
-                    Take break
-                </button>
-                <button
-                    v-else
-                    type="button"
-                    class="border border-white/10 bg-[#4c4c4c] pl-2.5 hover:bg-[#565656]"
-                    :class="buttonClass"
-                    @click="running ? stop() : begin()"
-                >
-                    <template v-if="running">
-                        <span
-                            class="size-[22px] shrink-0 rounded-[2px] bg-[#ed7771]"
-                        />
-                        Stop
-                    </template>
-                    <template v-else>
-                        <Play
-                            class="size-6 shrink-0 fill-[#7fdc8b] text-[#7fdc8b]"
-                        />
-                        Start
-                    </template>
-                </button>
-            </div>
-            <p
-                class="mt-3 flex h-[30px] items-center gap-2 rounded-sm bg-white/10 px-2 text-[13px] font-bold"
+        <div class="shrink-0 md:w-[260px]">
+            <!-- The look of TimerPanel, without the buttons a demo has no use for. -->
+            <div
+                class="timer-font relative rounded-lg pl-2 text-xs/4 text-[#1f2937] shadow-lg"
+                :class="
+                    running
+                        ? 'border-2 border-l-4 pt-[5px] pr-[9px] pb-2.5'
+                        : 'border-l-4 pt-[7px] pr-[11px] pb-3'
+                "
+                :style="{
+                    '--dot': tint.dot,
+                    borderColor: tint.dot,
+                    backgroundColor: tint.bg,
+                }"
             >
-                <template v-if="selected">
-                    <span
-                        class="size-3 shrink-0 rounded-full"
-                        :style="{ backgroundColor: selected.dot }"
+                <p class="truncate text-sm/[22px] font-semibold">
+                    {{ selected?.name ?? 'All done. Start again?' }}
+                </p>
+                <div class="mt-0.5 flex items-center justify-between">
+                    <p
+                        class="-ml-0.5 text-[52px] leading-[48px] font-bold tracking-[-1.5px] whitespace-nowrap tabular-nums"
+                        role="timer"
+                        data-test="demo-digits"
+                    >
+                        {{ text }}
+                    </p>
+                    <button
+                        v-if="running && finished"
+                        type="button"
+                        class="bg-[#37752b] text-sm text-white hover:bg-[#2b5c22]"
+                        :class="buttonClass"
+                        @click="finish"
+                    >
+                        Take break
+                    </button>
+                    <button
+                        v-else
+                        type="button"
+                        class="bg-white text-base shadow-[0_0_0_1px_var(--dot)] hover:bg-neutral-100"
+                        :class="buttonClass"
+                        @click="running ? stop() : begin()"
+                    >
+                        <template v-if="running">
+                            <span
+                                class="size-[13px] shrink-0 rounded-[2px] bg-[#c92a18]"
+                            />
+                            Stop
+                        </template>
+                        <template v-else>
+                            <Play
+                                class="size-[18px] fill-[#c92a18] text-[#c92a18]"
+                            />
+                            Start
+                        </template>
+                    </button>
+                </div>
+                <p class="mt-1.5 flex h-6 items-center gap-2">
+                    <span class="text-[11px] tracking-wider">TODAY</span>
+                    <b class="tabular-nums">
+                        {{ formatDuration(minutes * 60) }}
+                    </b>
+                    <b class="flex items-center gap-[3px] tabular-nums">
+                        <TomatoMark class="size-[15px]" />
+                        {{ minutes / 25 }}
+                        <span class="sr-only">pomodoros</span>
+                    </b>
+                </p>
+                <div
+                    v-if="elapsed > 0"
+                    class="absolute right-[9px] bottom-[3px] left-2 h-1 overflow-hidden rounded-full"
+                    :style="{ backgroundColor: `${tint.dot}55` }"
+                    aria-hidden="true"
+                >
+                    <div
+                        class="h-full rounded-full brightness-[.55]"
+                        :style="{
+                            backgroundColor: tint.dot,
+                            width: `${(elapsed / WORK_SECONDS) * 100}%`,
+                        }"
                     />
-                    <span class="truncate">{{ selected.name }}</span>
-                </template>
-                <template v-else>All done. Start again?</template>
-            </p>
-            <p class="mt-3 text-xs text-white/75">
+                </div>
+            </div>
+            <p class="mt-3 text-xs text-muted-foreground">
                 In this demo, 25 minutes take {{ DEMO_SECONDS }} seconds.
             </p>
         </div>

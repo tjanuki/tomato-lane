@@ -215,17 +215,3 @@ body.is-dragging-task * {
 .timer-font {
     font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
-
-.timer-digits {
-    font-size: 43px;
-    line-height: 45px;
-    font-weight: 700;
-    letter-spacing: -1px;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-}
-
-/* A stopwatch past 99:59 has a sixth character and still has to clear Stop. */
-.timer-digits-long {
-    font-size: 36px;
-}
