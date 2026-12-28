@@ -86,7 +86,7 @@ const iconButtonClass =
     <section
         class="timer-font relative w-[260px] shrink-0 overflow-hidden rounded-lg border-l-4 pt-[7px] pr-[11px] pb-3 pl-2 text-xs/4 shadow-lg"
         :class="{
-            'outline-2 -outline-offset-2 outline-(--dot) outline-dashed':
+            'outline-2 -outline-offset-2 outline-(--dot) outline-solid':
                 timer.working,
         }"
         :style="{

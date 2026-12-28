@@ -73,7 +73,7 @@ const itemClass =
                     outline:
                         runningMinutes === null
                             ? undefined
-                            : `2px dashed ${tint.dot}`,
+                            : `2px solid ${tint.dot}`,
                 }"
                 @click="!pending && emit('open')"
             >

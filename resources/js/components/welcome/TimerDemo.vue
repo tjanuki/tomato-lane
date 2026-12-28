@@ -200,7 +200,7 @@ const buttonClass =
                                 backgroundColor: card.bg,
                                 borderLeft: `4px solid ${card.dot}`,
                                 outline: isTimed(card)
-                                    ? `2px dashed ${card.dot}`
+                                    ? `2px solid ${card.dot}`
                                     : undefined,
                             }"
                             @click="
