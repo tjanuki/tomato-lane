@@ -18,6 +18,11 @@ enum TaskColor: string
     case Magenta = 'magenta';
     case Cyan = 'cyan';
     case Brown = 'brown';
+    case Lime = 'lime';
+    case Teal = 'teal';
+    case Indigo = 'indigo';
+    case Violet = 'violet';
+    case Slate = 'slate';
 
     /**
      * Card background, accent dot and text colours.
@@ -37,6 +42,11 @@ enum TaskColor: string
             self::Magenta => ['bg' => '#f9cfe4', 'dot' => '#ec4899', 'text' => '#1f2937'],
             self::Cyan => ['bg' => '#aeebf2', 'dot' => '#06b6d4', 'text' => '#1f2937'],
             self::Brown => ['bg' => '#e0d4cd', 'dot' => '#8d6e63', 'text' => '#1f2937'],
+            self::Lime => ['bg' => '#dcefa0', 'dot' => '#84cc16', 'text' => '#1f2937'],
+            self::Teal => ['bg' => '#9ad9cb', 'dot' => '#0d9488', 'text' => '#1f2937'],
+            self::Indigo => ['bg' => '#c3cbf7', 'dot' => '#4f5bd5', 'text' => '#1f2937'],
+            self::Violet => ['bg' => '#efc8f7', 'dot' => '#c026d3', 'text' => '#1f2937'],
+            self::Slate => ['bg' => '#c3ccd8', 'dot' => '#475569', 'text' => '#1f2937'],
         };
     }
 

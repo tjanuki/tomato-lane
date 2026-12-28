@@ -44,7 +44,7 @@ it('validates the name and colour', function () {
     $user = userWithBoard();
 
     $this->actingAs($user)
-        ->post(route('tasks.store'), ['column_id' => boardColumn($user, 'Today')->id, 'name' => '', 'color' => 'teal'])
+        ->post(route('tasks.store'), ['column_id' => boardColumn($user, 'Today')->id, 'name' => '', 'color' => 'neon'])
         ->assertSessionHasErrors(['name', 'color']);
 
     expect(Task::query()->count())->toBe(0);

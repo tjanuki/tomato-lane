@@ -73,12 +73,12 @@ it('puts cards in the columns with the same name and creates the others', functi
         ['id' => 3, 'name' => 'Sunday', 'position' => 2, 'type' => 'day', 'wip_limit' => null],
     ]);
     $this->old->table('tasks')->insert([
-        ['id' => 7, 'name' => 'Second', 'board_column_id' => 2, 'position' => 1, 'color' => 'teal', 'description' => null],
+        ['id' => 7, 'name' => 'Second', 'board_column_id' => 2, 'position' => 1, 'color' => 'neon', 'description' => null],
         ['id' => 8, 'name' => 'First', 'board_column_id' => 2, 'position' => 0, 'color' => 'red', 'description' => 'Text'],
     ]);
     $this->old->table('sub_tasks')->insert(['task_id' => 8, 'name' => 'Step', 'finished' => true]);
 
-    ($this->import)()->expectsOutputToContain('unknown color "teal"')->assertSuccessful();
+    ($this->import)()->expectsOutputToContain('unknown color "neon"')->assertSuccessful();
 
     expect($this->user->columns()->limit(4)->pluck('name')->all())->toBe(['Waiting', 'Today', 'Sunday', 'Templates'])
         ->and(boardColumn($this->user, 'Sunday')->kind)->toBe(ColumnKind::Day)
@@ -174,7 +174,7 @@ it('imports projects and planned days', function () {
     $this->old->table('projects')->insert([
         ['name' => 'Client', 'color' => 'Blue', 'is_default' => true],
         ['name' => 'Same color', 'color' => 'blue', 'is_default' => false],
-        ['name' => 'Odd', 'color' => 'teal', 'is_default' => false],
+        ['name' => 'Odd', 'color' => 'neon', 'is_default' => false],
     ]);
     $this->old->table('estimates')->insert([
         ['date' => '2026-07-10', 'estimated_seconds' => 3600],
@@ -231,6 +231,6 @@ it('only replaces a board that is in use when told to', function () {
 it('refuses unknown users, timezones and colors', function () {
     $this->artisan('app:import-kanbanflow', ['email' => 'nobody@example.com'])->assertFailed();
     ($this->import)(['--timezone' => 'Mars/Olympus'])->assertFailed();
-    ($this->import)(['--color' => ['custom1:teal']])->expectsOutputToContain('--color takes old:new')->assertFailed();
+    ($this->import)(['--color' => ['custom1:neon']])->expectsOutputToContain('--color takes old:new')->assertFailed();
     ($this->import)(['--color' => ['brown']])->assertFailed();
 });

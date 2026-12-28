@@ -23,7 +23,7 @@ it('changes only the fields that are sent', function (array $input, array $expec
 ]);
 
 it('rejects an empty name and an unknown color', function () {
-    $this->patch(route('tasks.update', $this->task), ['name' => ' ', 'color' => 'teal'])->assertSessionHasErrors(['name', 'color']);
+    $this->patch(route('tasks.update', $this->task), ['name' => ' ', 'color' => 'neon'])->assertSessionHasErrors(['name', 'color']);
 
     expect($this->task->refresh()->name)->toBe('Old name');
 });

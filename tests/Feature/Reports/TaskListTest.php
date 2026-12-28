@@ -89,5 +89,5 @@ it('exports the cards of one project', function () {
 
     expect($csv)->toContain('2026-07-20,Run,0.5')->not->toContain('Client work')->toContain('Total,,0.5');
 
-    $this->getJson(route('time-entries.export', ['color' => 'teal']))->assertUnprocessable();
+    $this->getJson(route('time-entries.export', ['color' => 'neon']))->assertUnprocessable();
 });
