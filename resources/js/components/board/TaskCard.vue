@@ -61,19 +61,21 @@ const itemClass =
             <div
                 :data-task-id="task.id"
                 :data-pending="pending || undefined"
-                class="group relative cursor-pointer rounded-md px-3 py-2.5 text-[13px] shadow-sm transition-shadow select-none"
-                :class="{ 'opacity-60': pending }"
+                class="group relative cursor-pointer rounded-md pl-3 text-[13px] shadow-sm transition-shadow select-none"
+                :class="[
+                    // The padding makes up for the frame, so that nothing moves.
+                    runningMinutes === null
+                        ? 'border-l-4 py-2.5 pr-3'
+                        : 'border-2 border-l-4 py-2 pr-2.5',
+                    { 'opacity-60': pending },
+                ]"
                 :style="{
                     backgroundColor: tint.bg,
                     color: tint.text,
-                    borderLeft: `4px solid ${tint.dot}`,
+                    borderColor: tint.dot,
                     boxShadow: selected
                         ? `0 0 0 2px var(--background), 0 0 0 4px ${tint.dot}`
                         : undefined,
-                    outline:
-                        runningMinutes === null
-                            ? undefined
-                            : `2px solid ${tint.dot}`,
                 }"
                 @click="!pending && emit('open')"
             >

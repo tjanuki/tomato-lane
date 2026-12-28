@@ -195,13 +195,15 @@ const buttonClass =
                                     ? card.id === selectedId
                                     : undefined
                             "
-                            class="block w-full rounded-md px-3 py-2.5 text-left text-[13px] text-[#1f2937] shadow-sm"
+                            class="block w-full rounded-md pl-3 text-left text-[13px] text-[#1f2937] shadow-sm"
+                            :class="
+                                isTimed(card)
+                                    ? 'border-2 border-l-4 py-2 pr-2.5'
+                                    : 'border-l-4 py-2.5 pr-3'
+                            "
                             :style="{
                                 backgroundColor: card.bg,
-                                borderLeft: `4px solid ${card.dot}`,
-                                outline: isTimed(card)
-                                    ? `2px solid ${card.dot}`
-                                    : undefined,
+                                borderColor: card.dot,
                             }"
                             @click="
                                 lane.name === 'Today' && (selectedId = card.id)

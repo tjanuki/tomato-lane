@@ -84,11 +84,13 @@ const iconButtonClass =
 
 <template>
     <section
-        class="timer-font relative w-[260px] shrink-0 overflow-hidden rounded-lg border-l-4 pt-[7px] pr-[11px] pb-3 pl-2 text-xs/4 shadow-lg"
-        :class="{
-            'outline-2 -outline-offset-2 outline-(--dot) outline-solid':
-                timer.working,
-        }"
+        class="timer-font relative w-[260px] shrink-0 overflow-hidden rounded-lg pl-2 text-xs/4 shadow-lg"
+        :class="
+            // The padding makes up for the frame, so that nothing moves.
+            timer.working
+                ? 'border-2 border-l-4 pt-[5px] pr-[9px] pb-2.5'
+                : 'border-l-4 pt-[7px] pr-[11px] pb-3'
+        "
         :style="{
             '--dot': tint.dot,
             borderColor: tint.dot,
@@ -244,13 +246,20 @@ const iconButtonClass =
             </div>
         </div>
 
+        <!-- Inside the frame, so that the frame stays whole. -->
         <div
-            class="absolute bottom-0 left-0 h-[5px] w-full origin-left brightness-[.55]"
-            :style="{
-                backgroundColor: tint.dot,
-                transform: `scaleX(${timer.progress})`,
-            }"
+            v-if="timer.progress > 0"
+            class="absolute right-[9px] bottom-[3px] left-2 h-1 overflow-hidden rounded-full"
+            :style="{ backgroundColor: `${tint.dot}55` }"
             aria-hidden="true"
-        />
+        >
+            <div
+                class="h-full rounded-full brightness-[.55]"
+                :style="{
+                    backgroundColor: tint.dot,
+                    width: `${timer.progress * 100}%`,
+                }"
+            />
+        </div>
     </section>
 </template>
