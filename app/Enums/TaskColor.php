@@ -33,7 +33,7 @@ enum TaskColor: string
     {
         return match ($this) {
             self::White => ['bg' => '#e5e7eb', 'dot' => '#9ca3af', 'text' => '#1f2937'],
-            self::Yellow => ['bg' => '#fffae6', 'dot' => '#f59e0b', 'text' => '#1f2937'],
+            self::Yellow => ['bg' => '#fef6d3', 'dot' => '#f59e0b', 'text' => '#1f2937'],
             self::Green => ['bg' => '#bbe8c8', 'dot' => '#22c55e', 'text' => '#1f2937'],
             self::Blue => ['bg' => '#bfe3fb', 'dot' => '#3b9fd6', 'text' => '#1f2937'],
             self::Purple => ['bg' => '#ddd6fe', 'dot' => '#8b5cf6', 'text' => '#1f2937'],
